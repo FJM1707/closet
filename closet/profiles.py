@@ -65,11 +65,22 @@ def profile_count():
     return get_db().execute("SELECT COUNT(*) FROM profile").fetchone()[0]
 
 
+def character():
+    """What the sidebar shows for the current person: their body photo, if any."""
+    from .body import body_url, get_body
+    body = get_body()
+    if body is None:
+        return None
+    return {"src": body_url(body, "thumb"), "cutout": body["bg_status"] == "done" and body["use_cutout"]}
+
+
 def nav_context():
     if not session.get("authed"):
         return {}
     try:
-        return {"current_profile": current(), "profile_total": profile_count()}
+        prof = current()
+        return {"current_profile": prof, "profile_total": profile_count(),
+                "character": character(), "favorite_colors": parse_colors(prof["favorite_colors"])}
     except Exception:  # e.g. during a restore
         return {}
 

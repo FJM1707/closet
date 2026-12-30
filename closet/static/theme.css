@@ -128,6 +128,16 @@
   --shadow-pill: 0 1px 0 rgba(255, 255, 255, 0.8) inset;
   --chip-on-bar: rgba(255, 255, 255, 0.12);
   --chip-on-bar-edge: rgba(255, 255, 255, 0.22);
+
+  /* ---- sidebar with the current person's character */
+  --sidebar-width: 236px;
+  --sidebar-width-narrow: 184px;
+  --sidebar-bg: linear-gradient(180deg, var(--plum-700) 0%, var(--plum-800) 45%, var(--plum-900) 100%);
+  --sidebar-edge: rgba(255, 255, 255, 0.10);
+  --sidebar-shadow: 10px 0 30px -18px rgba(29, 10, 35, 0.8);
+  --character-stage: linear-gradient(180deg, var(--pink-200) 0%, var(--lilac-300) 60%, var(--ice-300) 100%);
+  --character-ring: rgba(255, 255, 255, 0.35);
+  --character-initial: var(--plum-700);
 }
 
 @media (prefers-color-scheme: dark) {

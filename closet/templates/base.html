@@ -10,22 +10,45 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="stylesheet" href="{{ url_for('items.palette_css') }}">
 </head>
-<body class="{% block body_class %}{% endblock %}">
-  <header class="topbar">
+<body class="{% block body_class %}{% endblock %}{{ ' has-sidebar' if session.authed and current_profile }}">
+  {% if session.authed and current_profile %}
+  {% set more_active = request.endpoint == 'more' or request.blueprint in ('backup', 'feedback', 'profiles') or request.endpoint in ('body.me', 'body.points', 'body.delete') %}
+  <aside class="sidebar">
     <a class="brand" href="{{ url_for('today.index') }}"><span class="sparkle" aria-hidden="true"></span>Closet</a>
-    {% if session.authed %}
-    <nav>
-      {% if current_profile %}<a class="navlink profile-chip" href="{{ url_for('profiles.choose') }}" title="Switch profile">{{ current_profile.name }}{% if profile_total > 1 %} ▾{% endif %}</a>{% endif %}
+
+    <section class="character" aria-label="Current profile">
+      <a class="character-stage" href="{{ url_for('body.me') }}" title="{{ 'Your photo' if character else 'Add your photo' }}">
+        {% if character %}
+        <img src="{{ character.src }}" alt="{{ current_profile.name }}" class="{{ 'is-cutout' if character.cutout }}">
+        {% else %}
+        <span class="character-initial" aria-hidden="true">{{ current_profile.name[:1]|upper }}</span>
+        <span class="character-add">Add your photo</span>
+        {% endif %}
+      </a>
+      <div class="character-info">
+        <strong class="character-name">{{ current_profile.name }}</strong>
+        {% if favorite_colors %}
+        <span class="character-swatches" aria-label="Favorite colors">{% for c in favorite_colors[:6] %}<i class="sw sw-{{ c }}"></i>{% endfor %}</span>
+        {% endif %}
+        <a class="character-switch" href="{{ url_for('profiles.choose') }}">{{ 'Switch person' if profile_total > 1 else 'Profiles' }}</a>
+      </div>
+    </section>
+
+    <nav class="side-nav" aria-label="Main">
       <a class="navlink {{ 'active' if request.blueprint == 'today' }}" href="{{ url_for('today.index') }}">Today</a>
       <a class="navlink {{ 'active' if request.blueprint == 'items' }}" href="{{ url_for('items.closet') }}">Items</a>
       <a class="navlink {{ 'active' if request.blueprint == 'outfits' }}" href="{{ url_for('outfits.index') }}">Outfits</a>
       <a class="navlink {{ 'active' if request.blueprint == 'planner' }}" href="{{ url_for('planner.month') }}">Calendar</a>
       <a class="navlink {{ 'active' if request.endpoint == 'body.dress' }}" href="{{ url_for('body.dress') }}">Dress up</a>
       <a class="navlink {{ 'active' if request.blueprint == 'laundry' }}" href="{{ url_for('laundry.index') }}">Laundry</a>
-      <a class="navlink {{ 'active' if request.endpoint == 'more' or request.blueprint in ('backup', 'feedback', 'profiles') or request.endpoint in ('body.me', 'body.points', 'body.delete') }}" href="{{ url_for('more') }}">More</a>
+      <a class="navlink {{ 'active' if more_active }}" href="{{ url_for('more') }}">More</a>
     </nav>
-    {% endif %}
+  </aside>
+  {% else %}
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('today.index') }}"><span class="sparkle" aria-hidden="true"></span>Closet</a>
   </header>
+  {% endif %}
   <main>
     {% for msg in get_flashed_messages() %}<p class="flash" role="status">{{ msg }}</p>{% endfor %}
     {% block content %}{% endblock %}
