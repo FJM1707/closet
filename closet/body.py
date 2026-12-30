@@ -2,12 +2,14 @@
 import json
 
 from flask import (
-    Blueprint, current_app, flash, jsonify, redirect, render_template, request, url_for,
+    Blueprint, current_app, flash, jsonify, redirect, render_template, request, session,
+    url_for,
 )
 
 from . import images
+from . import rules as R
 from .db import get_db
-from .items import CATEGORIES, image_url
+from .items import image_url
 from .profiles import pid
 from .render import FIT
 
@@ -208,9 +210,101 @@ def dress():
             for it in items
         ],
     }
-    present = {it["category"] for it in items}
+    sections = {key: [it for it in items if it["category"] in cats]
+                for key, _, cats in CLOSET_RODS + CLOSET_STORAGE}
     return render_template(
-        "dress.html", board=board, items=items,
-        categories=[c for c in CATEGORIES if c[0] in present],
+        "dress.html", board=board, sections=sections, rods=CLOSET_RODS,
         body_pending=body["bg_status"] in ("pending", "processing"),
     )
+
+
+# The open closet on the styling screen: hanging rods, then cubbies and a shoe shelf.
+CLOSET_RODS = [
+    ("tops", "Tops", ("top",)),
+    ("layers", "Layers", ("mid", "outer")),
+    ("dresses", "Dresses", ("dress",)),
+    ("bottoms", "Bottoms", ("bottom",)),
+]
+CLOSET_STORAGE = [
+    ("accessories", "Accessories", ("accessory",)),
+    ("shoes", "Shoes", ("shoes",)),
+]
+
+
+def _board_ctx():
+    """Today's weather and occasion if set, else a mild casual day."""
+    from datetime import date
+
+    from .today import get_weather
+    weather = get_weather(date.today()) or {"weather": "mild", "rain": False}
+    t = session.get("today") or {}
+    occasion = t.get("occasion") if t.get("profile_id") == pid() else None
+    return {"occasion": occasion if occasion in R.OCCASION_TARGET else "casual", **weather}
+
+
+def _own_items(ids):
+    ids = [int(i) for i in ids if str(i).isdigit()][:20]
+    if not ids:
+        return []
+    marks = ",".join("?" * len(ids))
+    return [dict(r) for r in get_db().execute(
+        f"SELECT * FROM item WHERE profile_id = ? AND id IN ({marks})", (pid(), *ids))]
+
+
+def board_outfit(items):
+    """Map what's on the board to outfit slots. Returns (outfit, problem)."""
+    o = {s: None for s in R.SLOTS}
+    for it in items:
+        cat = it["category"]
+        if cat in ("top", "dress"):
+            slot = "base" if o["base"] is None else "mid"
+        elif cat == "bottom":
+            slot = "bottom"
+        elif cat in ("mid", "outer", "shoes"):
+            slot = cat
+        else:
+            continue  # accessories aren't part of a saved outfit yet
+        if o[slot] is None:
+            o[slot] = it
+    if o["base"] is None:
+        return o, "Put on a top or a dress first."
+    if o["base"]["category"] == "dress":
+        o["bottom"] = None
+    elif o["bottom"] is None:
+        return o, "Add a bottom, or switch to a dress."
+    if o["shoes"] is None:
+        return o, "Add shoes to save the outfit."
+    return o, None
+
+
+@bp.route("/dress/save", methods=["POST"])
+def dress_save():
+    from .outfits import save_outfit
+    data = request.get_json(silent=True) or {}
+    o, problem = board_outfit(_own_items(data.get("ids") or []))
+    if problem:
+        return jsonify(ok=False, message=problem)
+    save_outfit(o, _board_ctx())
+    return jsonify(ok=True, message="Saved to your outfits.", url=url_for("outfits.saved"))
+
+
+@bp.route("/dress/style-me", methods=["POST"])
+def style_me():
+    """Pick an outfit for today's weather and occasion to put on the board."""
+    import random
+
+    from .outfits import full_ctx, ids_of, make_builder
+    data = request.get_json(silent=True) or {}
+    skip = {frozenset(int(i) for i in ids if str(i).isdigit())
+            for ids in (data.get("skip") or [])[:40] if isinstance(ids, list)}
+    ctx = _board_ctx()
+    b = make_builder(ctx, random.randrange(1 << 30))
+    for o in b.search():
+        if ids_of(o) not in skip:
+            ids = [o[s]["id"] for s in R.SLOTS if o.get(s)]
+            return jsonify(ok=True, ids=ids, reason=R.explain(o, full_ctx(ctx)),
+                           context=f"{R.OCCASION_LABEL[ctx['occasion']]}, "
+                                   f"{R.WEATHER_LABEL[ctx['weather']].lower()}"
+                                   f"{', rain' if ctx.get('rain') else ''}")
+    notes = b.diagnose([]) if not skip else ["That's every outfit that fits today. Tap Style me again to start over."]
+    return jsonify(ok=False, message=" ".join(notes), reset=bool(skip))

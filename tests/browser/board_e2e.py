@@ -41,14 +41,14 @@ try:
     results.append(ok(d.find_element(By.ID, "toolbar").is_displayed(), "toolbar shown for selection"))
 
     # bottom + shoes via category chips
-    d.find_element(By.CSS_SELECTOR, '.tray-filters [data-cat="bottom"]').click(); tray(3).click(); time.sleep(0.4)
-    d.find_element(By.CSS_SELECTOR, '.tray-filters [data-cat="shoes"]').click(); tray(4).click(); time.sleep(0.4)
+    tray(3).click(); time.sleep(0.4)
+    tray(4).click(); time.sleep(0.4)
     results.append(ok(js("return __board.layers().length") == 3, "top + bottom + shoes on board"))
     z = js("var o={}; __board.layers().forEach(function(l){o[l.cat]=l.z}); return o")
     results.append(ok(z["shoes"] < z["bottom"] < z["top"], f"default stacking {z}"))
 
     # swap top: second top replaces first
-    d.find_element(By.CSS_SELECTOR, '.tray-filters [data-cat="top"]').click(); tray(2).click(); time.sleep(0.4)
+    tray(2).click(); time.sleep(0.4)
     ids = sorted(js("return __board.layers().map(function(l){return l.id})"))
     results.append(ok(ids == [2, 3, 4], f"new top replaced old one {ids}"))
 
@@ -98,15 +98,25 @@ try:
     d.find_element(By.CSS_SELECTOR, '[data-action="forward"]').click()
 
     # dress removes top and bottom
-    d.find_element(By.CSS_SELECTOR, '.tray-filters [data-cat="dress"]').click(); tray(5).click(); time.sleep(0.4)
+    tray(5).click(); time.sleep(0.4)
     cats = sorted(js("return __board.layers().map(function(l){return l.cat})"))
     results.append(ok(cats == ["dress", "shoes"], f"dress replaced top+bottom {cats}"))
+    # Style me puts a whole outfit on; Save reports back
+    d.find_element(By.ID, "style-me").click(); time.sleep(1.5)
+    note = d.find_element(By.ID, "style-note").text
+    n = js("return __board.layers().filter(function(l){return !!l.aspect}).length")
+    results.append(ok(n >= 2 and (":" in note or "Add" in note), f"Style me dressed {n} pieces: {note[:60]}"))
+    d.find_element(By.ID, "save-look").click(); time.sleep(1)
+    note = d.find_element(By.ID, "style-note").text
+    results.append(ok("Saved" in note or "Add" in note or "Put on" in note, f"Save answered: {note[:60]}"))
+    results.append(ok(d.execute_script("return document.querySelectorAll('.tray-item.on').length") == n, "closet marks worn pieces"))
     d.save_screenshot(OUT + "/board-landscape.png")
 
     # reload restores the board
+    before_reload = sorted(js("return __board.layers().filter(function(l){return !!l.aspect}).map(function(l){return l.id})"))
     d.refresh(); time.sleep(1)
-    cats2 = sorted(js("return __board.layers().filter(function(l){return !!l.aspect}).map(function(l){return l.cat})"))
-    results.append(ok(cats2 == cats, "board restored after reload"))
+    after_reload = sorted(js("return __board.layers().filter(function(l){return !!l.aspect}).map(function(l){return l.id})"))
+    results.append(ok(before_reload == after_reload, "board restored after reload"))
 
     # portrait iPad
     d.set_window_size(820, 1180); time.sleep(0.6)

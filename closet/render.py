@@ -28,7 +28,7 @@ FIT = {
 # Drawing order, bottom to top.
 STACK = ("shoes", "bottom", "base", "mid", "outer")
 OUT_HEIGHT = 720
-RENDER_VERSION = 1
+RENDER_VERSION = 2  # 2: transparent background (the page's stage shows through)
 
 
 def fit(cat, aspect, lm, W, H):
@@ -79,7 +79,7 @@ def _on_body(outfit, body, media_dir, show_outer):
     src = p["cutout"] if body["use_cutout"] and body["bg_status"] == "done" else p["original"]
     base = Image.open(src).convert("RGBA")
     W, H = base.size
-    canvas = Image.new("RGBA", (W, H), (236, 235, 230, 255))
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     canvas.alpha_composite(base)
     lm = json.loads(body["landmarks"])
     for slot in STACK:
@@ -102,7 +102,7 @@ def _on_body(outfit, body, media_dir, show_outer):
 
 def _flat_lay(outfit, media_dir, show_outer):
     W, H = 600, 800
-    canvas = Image.new("RGBA", (W, H), (236, 235, 230, 255))
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     is_dress = outfit["base"] is not None and outfit["base"]["category"] == "dress"
     side = [outfit.get("mid")] + ([outfit.get("outer")] if show_outer else [])
     side = [s for s in side if s is not None]
@@ -140,6 +140,6 @@ def render(outfit, body, media_dir: Path, cache_dir: Path, show_outer=True):
         img = _flat_lay(outfit, media_dir, show_outer)
     img.thumbnail((OUT_HEIGHT, OUT_HEIGHT))
     tmp = path.with_suffix(".tmp")
-    img.convert("RGB").save(tmp, "WEBP", quality=82)
+    img.save(tmp, "WEBP", quality=82)
     tmp.rename(path)
     return path

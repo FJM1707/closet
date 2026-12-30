@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% from "_macros.html" import look, thumbs, slot_fields, piece_row %}
+{% from "_macros.html" import look, thumbs, slot_fields %}
 {% block title %}Today · Closet{% endblock %}
 {% block content %}
-<h2 class="page-title">{{ today.strftime('%A, %B %-d') }}</h2>
+<h2 class="page-title"><span class="sparkle" aria-hidden="true"></span>{{ today.strftime('%A, %B %-d') }}</h2>
 
-<section class="card">
+<section class="card today-weather">
   <form method="post" action="{{ url_for('today.set_weather') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="rain" value="{{ '1' if weather and weather.rain else '0' }}">
@@ -43,29 +43,40 @@
 {% for note in notes %}<p class="flash note">{{ note }}</p>{% endfor %}
 
 {% if card %}
-<article class="card outfit today-card">
-  {% if planned %}<p class="tag planned-tag">Planned for today</p>{% endif %}
-  {{ look(card.img, card.img_off) }}
-  {% if card.reason %}<p class="reason">{{ card.reason }}</p>{% endif %}
-  {% if card.dirty %}<p class="flash note">In the laundry: {{ card.dirty|map(attribute='type')|join(', ') or 'a piece' }}.</p>{% endif %}
-  {{ piece_row(card.o, R, image_url) }}
-  <div class="outfit-actions">
-    <form method="post" action="{{ url_for('today.wear') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      {{ slot_fields(card.o, R) }}
-      <button class="btn btn-primary">Wear it</button>
-    </form>
-    <form method="post" action="{{ url_for('today.another') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input type="hidden" name="ids" value="{{ card.ids }}">
-      {% if planned %}<input type="hidden" name="planned" value="1">{% endif %}
-      <button class="btn btn-secondary">Show another</button>
-    </form>
+<article class="card today-layout">
+  <div class="stage-card">
+    {% if planned %}<p class="planned-tag"><span class="star" aria-hidden="true"></span>Planned for today</p>{% endif %}
+    {{ look(card.img, card.img_off) }}
   </div>
-  {{ thumbs(card.ids, card.rating, url_for('today.index')) }}
-  <a class="btn btn-secondary" href="{{ url_for('body.dress', ids=card.ids) }}">Try on</a>
+  <div class="menu-col">
+    {% if card.reason %}<p class="reason">{{ card.reason }}</p>{% endif %}
+    {% if card.dirty %}<p class="flash note">In the laundry: {{ card.dirty|map(attribute='type')|join(', ') or 'a piece' }}.</p>{% endif %}
+    <ul class="menu-rows">
+      {% for slot in R.SLOTS %}{% set p = card.o[slot] %}{% if p %}
+      <li class="menu-row {{ 'dirty' if p.laundry == 'dirty' }}">
+        <span class="menu-thumb"><img src="{{ image_url(p) }}" alt=""></span>
+        <span class="menu-text"><small>{{ R.SLOT_LABEL[slot] }}</small><strong>{{ p.type or p.name or p.category }}</strong>{% if p.laundry == 'dirty' %}<em class="dirty-tag">in the laundry</em>{% endif %}</span>
+      </li>
+      {% endif %}{% endfor %}
+    </ul>
+    <div class="today-actions">
+      <form method="post" action="{{ url_for('today.wear') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {{ slot_fields(card.o, R) }}
+        <button class="btn btn-primary">Wear it <span class="sparkle sm" aria-hidden="true"></span></button>
+      </form>
+      <form method="post" action="{{ url_for('today.another') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="ids" value="{{ card.ids }}">
+        {% if planned %}<input type="hidden" name="planned" value="1">{% endif %}
+        <button class="btn btn-secondary">Show another</button>
+      </form>
+    </div>
+    {{ thumbs(card.ids, card.rating, url_for('today.index')) }}
+    <a class="btn btn-secondary" href="{{ url_for('body.dress', ids=card.ids) }}">Try on</a>
+  </div>
 </article>
 {% elif not weather %}
-<p class="empty">Tap the weather to get today's outfit.</p>
+<div class="card empty-stage"><span class="sparkle" aria-hidden="true"></span><p>Tap the weather to get today's outfit.</p></div>
 {% endif %}
 {% endblock %}

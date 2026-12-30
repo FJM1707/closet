@@ -86,7 +86,8 @@ def test_board_page_data(auth, app):
         "shoulder_l", "shoulder_r", "hip_l", "hip_r", "ankle_l", "ankle_r"}
     assert sorted(i["category"] for i in board["items"]) == ["shoes", "top"]
     assert html.count('class="tray-item"') == 2
-    assert "Tops" in html and "Shoes" in html and "Dresses" not in html
+    assert "Tops <span>1</span>" in html and "Shoes <span>1</span>" in html
+    assert "Dresses <span>0</span>" in html and "Nothing here yet" in html
 
 
 def test_body_processed_first_and_not_cropped(auth, app):

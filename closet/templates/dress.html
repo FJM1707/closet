@@ -1,15 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Dress up · Closet{% endblock %}
 {% block body_class %}page-board{% endblock %}
+{% macro piece(item, kind) -%}
+<li class="piece {{ kind }} {{ 'is-dirty' if item.laundry == 'dirty' }}">
+  <button type="button" class="tray-item" data-id="{{ item.id }}" aria-pressed="false"
+          aria-label="{{ item.type or item.name or item.category }}{{ ' (in the laundry)' if item.laundry == 'dirty' }}">
+    {% if kind == 'hanging' %}<span class="hanger" aria-hidden="true"></span>{% endif %}
+    <img src="{{ image_url(item) }}" alt="" loading="lazy" draggable="false">
+    {% if item.laundry == 'dirty' %}<span class="laundry-tag">laundry</span>{% endif %}
+  </button>
+</li>
+{%- endmacro %}
 {% block content %}
-<div class="board">
-  <div class="stage-wrap" id="stage-wrap">
-    <div class="stage" id="stage">
-      <img id="body-img" class="body-img" src="{{ board.body.src }}" alt="You" draggable="false">
+<div class="board styling" data-csrf="{{ csrf_token() }}"
+     data-save-url="{{ url_for('body.dress_save') }}" data-style-url="{{ url_for('body.style_me') }}">
+  <section class="person-col">
+    <div class="stage-wrap stage-card" id="stage-wrap">
+      <div class="stage" id="stage">
+        <img id="body-img" class="body-img" src="{{ board.body.src }}" alt="You" draggable="false">
+      </div>
+      {% if body_pending %}<p class="stage-note">Your background is still being removed. Reload in a minute for the cut-out.</p>{% endif %}
     </div>
-    {% if body_pending %}<p class="stage-note">Your background is still being removed. Reload in a minute for the cut-out.</p>{% endif %}
-  </div>
-  <aside class="tray">
     <div class="toolbar" id="toolbar" hidden>
       <button type="button" class="btn btn-small" data-action="back">Back</button>
       <button type="button" class="btn btn-small" data-action="forward">Forward</button>
@@ -18,27 +29,50 @@
       <button type="button" class="btn btn-small" data-action="refit">Re-fit</button>
       <button type="button" class="btn btn-small btn-danger-outline" data-action="remove">Remove</button>
     </div>
-    <p class="muted tray-hint" id="tray-hint">Tap a piece to put it on. Drag to move, pinch to resize, twist to rotate.</p>
-    {% if items %}
-    <nav class="filters tray-filters" id="tray-filters" aria-label="Category">
-      {% for key, _, plural in categories %}
-      <button type="button" class="chip {{ 'active' if loop.first }}" data-cat="{{ key }}">{{ plural }}</button>
+    <p class="muted tray-hint" id="tray-hint">Tap a piece in the closet to put it on. Drag to move, pinch to resize.</p>
+    <p class="style-note" id="style-note" role="status" aria-live="polite" hidden></p>
+    <div class="board-actions">
+      <button type="button" class="btn btn-primary" id="style-me">Style me <span class="sparkle sm" aria-hidden="true"></span></button>
+      <button type="button" class="btn btn-secondary" id="save-look">Save</button>
+      <button type="button" class="btn btn-secondary span2" id="clear">Take everything off</button>
+    </div>
+  </section>
+
+  <section class="closet" id="tray-grid" aria-label="Your closet">
+    <div class="closet-inner">
+      {% for key, label, _ in rods %}
+      <div class="rod-section">
+        <h3 class="closet-label">{{ label }} <span>{{ sections[key]|length }}</span></h3>
+        {% if sections[key] %}
+        <div class="rod-scroll">
+          <ul class="rod">{% for it in sections[key] %}{{ piece(it, 'hanging') }}{% endfor %}</ul>
+        </div>
+        {% else %}
+        <p class="rod-empty">Nothing here yet.</p>
+        {% endif %}
+      </div>
       {% endfor %}
-    </nav>
-    <ul class="tray-grid" id="tray-grid">
-      {% for item in items %}
-      <li data-cat="{{ item.category }}" {% if item.category != categories[0][0] %}hidden{% endif %}>
-        <button type="button" class="tray-item" data-id="{{ item.id }}" aria-label="{{ item.name or item.category }}">
-          <img src="{{ image_url(item) }}" alt="" loading="lazy" draggable="false">
-        </button>
-      </li>
-      {% endfor %}
-    </ul>
-    <button type="button" class="btn btn-secondary" id="clear">Take everything off</button>
-    {% else %}
-    <p class="muted">No clothes yet. <a href="{{ url_for('items.closet') }}">Add some to your closet</a>.</p>
-    {% endif %}
-  </aside>
+
+      <div class="rod-section">
+        <h3 class="closet-label">Accessories <span>{{ sections['accessories']|length }}</span></h3>
+        {% if sections['accessories'] %}
+        <ul class="cubbies">{% for it in sections['accessories'] %}{{ piece(it, 'cubby') }}{% endfor %}</ul>
+        {% else %}<p class="rod-empty">Nothing here yet.</p>{% endif %}
+      </div>
+
+      <div class="rod-section shoe-section">
+        <h3 class="closet-label">Shoes <span>{{ sections['shoes']|length }}</span></h3>
+        {% if sections['shoes'] %}
+        <div class="rod-scroll">
+          <ul class="shoe-shelf">{% for it in sections['shoes'] %}{{ piece(it, 'shelf') }}{% endfor %}</ul>
+        </div>
+        {% else %}<p class="rod-empty">Nothing here yet.</p>{% endif %}
+      </div>
+      {% if not board['items'] %}
+      <p class="muted">Your closet is empty. <a href="{{ url_for('items.closet') }}">Add some clothes</a>.</p>
+      {% endif %}
+    </div>
+  </section>
 </div>
 <script type="application/json" id="board-data">{{ board|tojson }}</script>
 {% endblock %}

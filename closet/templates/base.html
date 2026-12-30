@@ -5,22 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>{% block title %}Closet{% endblock %}</title>
+  <link rel="preload" href="{{ url_for('static', filename='fonts/nunito-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="stylesheet" href="{{ url_for('items.palette_css') }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <header class="topbar">
-    <a class="brand" href="{{ url_for('today.index') }}">Closet</a>
+    <a class="brand" href="{{ url_for('today.index') }}"><span class="sparkle" aria-hidden="true"></span>Closet</a>
     {% if session.authed %}
     <nav>
       {% if current_profile %}<a class="navlink profile-chip" href="{{ url_for('profiles.choose') }}" title="Switch profile">{{ current_profile.name }}{% if profile_total > 1 %} ▾{% endif %}</a>{% endif %}
-      <a class="navlink" href="{{ url_for('today.index') }}">Today</a>
-      <a class="navlink" href="{{ url_for('items.closet') }}">Items</a>
-      <a class="navlink" href="{{ url_for('outfits.index') }}">Outfits</a>
-      <a class="navlink" href="{{ url_for('planner.month') }}">Calendar</a>
-      <a class="navlink" href="{{ url_for('body.dress') }}">Dress up</a>
-      <a class="navlink" href="{{ url_for('laundry.index') }}">Laundry</a>
-      <a class="navlink" href="{{ url_for('more') }}">More</a>
+      <a class="navlink {{ 'active' if request.blueprint == 'today' }}" href="{{ url_for('today.index') }}">Today</a>
+      <a class="navlink {{ 'active' if request.blueprint == 'items' }}" href="{{ url_for('items.closet') }}">Items</a>
+      <a class="navlink {{ 'active' if request.blueprint == 'outfits' }}" href="{{ url_for('outfits.index') }}">Outfits</a>
+      <a class="navlink {{ 'active' if request.blueprint == 'planner' }}" href="{{ url_for('planner.month') }}">Calendar</a>
+      <a class="navlink {{ 'active' if request.endpoint == 'body.dress' }}" href="{{ url_for('body.dress') }}">Dress up</a>
+      <a class="navlink {{ 'active' if request.blueprint == 'laundry' }}" href="{{ url_for('laundry.index') }}">Laundry</a>
+      <a class="navlink {{ 'active' if request.endpoint == 'more' or request.blueprint in ('backup', 'feedback', 'profiles') or request.endpoint in ('body.me', 'body.points', 'body.delete') }}" href="{{ url_for('more') }}">More</a>
     </nav>
     {% endif %}
   </header>

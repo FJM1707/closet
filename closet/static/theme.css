@@ -1,0 +1,165 @@
+/* ==========================================================================
+   Closet theme: every color, font, gradient, shadow and radius lives here.
+   A modern, grown-up take on early-2000s fashion-doll glam: deep plum,
+   hot pink, lilac and icy blue, glossy buttons, small sparkles.
+   style.css only uses the variables below.
+   ========================================================================== */
+
+/* Fonts are served from /static/fonts (SIL Open Font License, see OFL-*.txt). */
+@font-face {
+  font-family: "Nunito";
+  src: url("fonts/nunito-latin.woff2") format("woff2");
+  font-weight: 200 1000;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("fonts/dmsans-latin.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* ---- palette */
+  --plum-950: #1d0a23;
+  --plum-900: #2a0e33;
+  --plum-800: #3c1546;
+  --plum-700: #55205f;
+  --plum-600: #6f2c7a;
+  --plum-500: #8d3f99;
+  --pink-700: #b8105f;
+  --pink-600: #d9177a;
+  --pink-500: #ff2e93;
+  --pink-400: #ff63ae;
+  --pink-200: #ffc4e1;
+  --pink-100: #ffe6f2;
+  --lilac-500: #9f84d6;
+  --lilac-300: #cbb7ef;
+  --lilac-200: #e2d6f7;
+  --lilac-100: #f2ecfc;
+  --lilac-50: #faf7ff;
+  --ice-600: #2a9fc4;
+  --ice-500: #55c4e6;
+  --ice-300: #a6e2f4;
+  --ice-200: #cdf0fa;
+  --ice-100: #ecfaff;
+  --white: #ffffff;
+  --berry: #c0133f;
+
+  /* ---- fonts */
+  --font-display: "Nunito", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  --font-body: "DM Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --text-size: 17px;
+  --line-height: 1.5;
+  --display-weight: 900;
+  --display-tracking: 0.01em;
+
+  /* ---- shape */
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 24px;
+  --r-pill: 999px;
+  --tap: 56px;
+
+  /* ---- roles (light) */
+  --bg: var(--lilac-50);
+  --bg-gradient: radial-gradient(1200px 600px at 100% -10%, var(--ice-200) 0%, transparent 60%),
+                 radial-gradient(900px 500px at -10% 10%, var(--pink-100) 0%, transparent 55%),
+                 linear-gradient(180deg, var(--lilac-50) 0%, var(--lilac-100) 100%);
+  --fg: var(--plum-900);
+  --muted: #6e5878;
+  --card: rgba(255, 255, 255, 0.86);
+  --card-solid: var(--white);
+  --line: var(--lilac-200);
+  --tile: var(--lilac-100);
+  --accent: var(--pink-500);
+  --accent-fg: var(--white);
+  --accent-ink: var(--pink-700);   /* links and accent text on light surfaces */
+  --secondary: var(--plum-700);
+  --secondary-fg: var(--white);
+  --danger: var(--berry);
+  --danger-fg: var(--white);
+  --note: var(--ice-500);
+  --focus: var(--ice-500);
+  --sparkle: var(--pink-400);
+  --sparkle-2: var(--ice-500);
+  --sparkle-field: var(--lilac-300);
+  --marker-ring: var(--white);
+
+  /* ---- glossy surfaces */
+  --grad-pink: linear-gradient(180deg, #ff74bd 0%, var(--pink-500) 52%, var(--pink-600) 100%);
+  --grad-plum: linear-gradient(180deg, var(--plum-500) 0%, var(--plum-700) 52%, var(--plum-800) 100%);
+  --grad-ice: linear-gradient(180deg, var(--white) 0%, var(--ice-100) 55%, var(--ice-200) 100%);
+  --grad-glass: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.7) 100%);
+  --grad-bar: linear-gradient(180deg, var(--plum-700) 0%, var(--plum-800) 60%, var(--plum-900) 100%);
+  --grad-title: linear-gradient(92deg, var(--plum-700) 0%, var(--pink-600) 100%);
+  --gloss: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.12) 48%, rgba(255, 255, 255, 0) 52%);
+  --bar-fg: #f6e9fb;
+  --bar-muted: #d6bfe0;
+
+  /* ---- shadows */
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 14px 34px -18px rgba(60, 21, 70, 0.35);
+  --shadow-btn: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 -2px 0 rgba(0, 0, 0, 0.08) inset,
+                0 6px 14px -6px rgba(60, 21, 70, 0.45);
+  --glow-pink: 0 0 0 1px rgba(255, 255, 255, 0.5) inset, 0 8px 22px -8px rgba(255, 46, 147, 0.7);
+  --glow-ice: 0 0 0 3px rgba(85, 196, 230, 0.45);
+  --shadow-marker: 0 1px 4px rgba(29, 10, 35, 0.45);
+  --vanity-dot: radial-gradient(circle, #fffdf6 0 35%, rgba(255, 244, 214, 0.7) 45%, transparent 70%);
+  --stage-bg: linear-gradient(180deg, var(--pink-100) 0%, var(--lilac-100) 70%, var(--ice-100) 100%);
+
+  /* ---- the open closet on the styling screen */
+  --closet-frame: linear-gradient(180deg, var(--plum-600) 0%, var(--plum-800) 100%);
+  --closet-bg: linear-gradient(180deg, #fff8fc 0%, var(--lilac-100) 100%);
+  --closet-panel: rgba(255, 255, 255, 0.55);
+  --rod: linear-gradient(180deg, #fdfcff 0%, #c9c3d6 45%, #8f88a3 55%, #e9e6f0 100%);
+  --rod-shadow: 0 3px 4px rgba(60, 21, 70, 0.25);
+  --hanger: #b9aec9;
+  --shelf: linear-gradient(180deg, var(--lilac-200) 0%, var(--lilac-300) 100%);
+  --shelf-edge: var(--lilac-500);
+  --cubby-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, var(--lilac-100) 100%);
+  --cubby-edge: var(--lilac-200);
+  --piece-shadow: drop-shadow(0 6px 6px rgba(60, 21, 70, 0.22)) drop-shadow(0 1px 1px rgba(60, 21, 70, 0.18));
+  --piece-on-ring: var(--pink-500);
+  --piece-on-bg: rgba(255, 46, 147, 0.08);
+  --shadow-cubby: inset 0 6px 10px -8px rgba(60, 21, 70, 0.35);
+  --shadow-bar: 0 8px 24px -14px rgba(29, 10, 35, 0.8);
+  --shadow-pill: 0 1px 0 rgba(255, 255, 255, 0.8) inset;
+  --chip-on-bar: rgba(255, 255, 255, 0.12);
+  --chip-on-bar-edge: rgba(255, 255, 255, 0.22);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: var(--plum-950);
+    --bg-gradient: radial-gradient(1100px 600px at 100% -10%, rgba(85, 196, 230, 0.16) 0%, transparent 60%),
+                   radial-gradient(900px 500px at -10% 10%, rgba(255, 46, 147, 0.16) 0%, transparent 55%),
+                   linear-gradient(180deg, var(--plum-950) 0%, var(--plum-900) 100%);
+    --fg: #f8eefc;
+    --muted: #cdb6d8;
+    --card: rgba(60, 21, 70, 0.72);
+    --card-solid: var(--plum-800);
+    --line: #5b2d67;
+    --tile: rgba(255, 255, 255, 0.07);
+    --accent-ink: var(--pink-400);
+    --secondary: var(--lilac-300);
+    --secondary-fg: var(--plum-900);
+    --danger: #ff5c7f;
+    --danger-fg: var(--plum-950);
+    --sparkle-field: var(--plum-600);
+    --grad-ice: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%);
+    --grad-glass: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.05) 100%);
+    --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 16px 36px -18px rgba(0, 0, 0, 0.7);
+    --stage-bg: linear-gradient(180deg, rgba(255, 99, 174, 0.18) 0%, rgba(159, 132, 214, 0.14) 70%, rgba(85, 196, 230, 0.12) 100%);
+    --marker-ring: var(--plum-950);
+    --closet-bg: linear-gradient(180deg, rgba(60, 21, 70, 0.9) 0%, rgba(42, 14, 51, 0.95) 100%);
+    --closet-panel: rgba(255, 255, 255, 0.05);
+    --hanger: #8c7a9c;
+    --shelf: linear-gradient(180deg, var(--plum-700) 0%, var(--plum-800) 100%);
+    --shelf-edge: var(--plum-500);
+    --cubby-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+    --cubby-edge: var(--plum-600);
+    --piece-shadow: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5));
+  }
+}

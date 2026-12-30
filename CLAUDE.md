@@ -115,6 +115,17 @@ the onnxruntime thread count (default 2).
 - Python 3.13, plain Flask blueprints, `sqlite3` from the stdlib (no ORM).
 - Schema changes: append a migration to `MIGRATIONS` in `db.py`; never edit a shipped one.
 - Mobile-first templates sized for iPad Safari; plain CSS, minimal vanilla JS.
+- Look and feel: every color, font, gradient, shadow and radius is a variable in
+  `closet/static/theme.css` (light + dark). `style.css` must not contain color
+  literals; add a token to theme.css instead. Fonts (Nunito, DM Sans, OFL) are
+  local woff2 files in `closet/static/fonts/`. Icons/sparkles are SVG masks in
+  `closet/static/img/` so they take their color from the theme. Style: grown-up
+  early-2000s fashion-doll glam (deep plum, hot pink, lilac, icy blue, glossy
+  pills, small sparkles), never childish.
+- The styling screen (`/dress`) is the person on the left third and an open
+  closet on the right (rods for tops/layers/dresses/bottoms, cubbies for
+  accessories, shoe shelf); portrait stacks them. Save and "Style me" call
+  `/dress/save` and `/dress/style-me` (JSON + X-CSRFToken).
   Touch targets are at least 48px, normally 56px (`--tap`).
 - Every new feature gets tests in `tests/`; restore/backup changes must keep
   the malicious-zip cases in `tests/test_backup.py` passing.

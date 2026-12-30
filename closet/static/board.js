@@ -353,6 +353,67 @@
     layers.slice().forEach(removeLayer);
   });
 
+  // ------------------------------------------------------------ Style me / Save
+  var root = document.querySelector(".board.styling");
+  var note = document.getElementById("style-note");
+  var styleSkips = [];
+
+  function say(text, link) {
+    if (!note) return;
+    note.textContent = text;
+    if (link) {
+      note.appendChild(document.createTextNode(" "));
+      var a = document.createElement("a");
+      a.href = link.href; a.textContent = link.text;
+      note.appendChild(a);
+    }
+    note.hidden = false;
+  }
+
+  function post(url, body) {
+    return fetch(url, {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": root.dataset.csrf },
+      body: JSON.stringify(body),
+    }).then(function (r) { return r.json(); });
+  }
+
+  function wearIds(ids) {
+    layers.slice().forEach(removeLayer);
+    ids.forEach(function (id) { if (itemsById[id]) addLayer(id, null); });
+    select(null);
+    markTray();
+  }
+
+  var styleBtn = document.getElementById("style-me");
+  if (styleBtn && root) styleBtn.addEventListener("click", function () {
+    styleBtn.disabled = true;
+    post(root.dataset.styleUrl, { skip: styleSkips })
+      .then(function (d) {
+        if (d.ok) {
+          styleSkips.push(d.ids);
+          wearIds(d.ids);
+          say(d.context + ": " + d.reason);
+        } else {
+          if (d.reset) styleSkips = [];
+          say(d.message);
+        }
+      })
+      .catch(function () { say("Couldn't reach the closet. Check the Wi-Fi and try again."); })
+      .then(function () { styleBtn.disabled = false; });
+  });
+
+  var saveBtn = document.getElementById("save-look");
+  if (saveBtn && root) saveBtn.addEventListener("click", function () {
+    var ids = layers.filter(ready).sort(function (a, b) { return a.z - b.z; })
+      .map(function (L) { return L.id; });
+    saveBtn.disabled = true;
+    post(root.dataset.saveUrl, { ids: ids })
+      .then(function (d) { say(d.message, d.ok ? { href: d.url, text: "See saved outfits" } : null); })
+      .catch(function () { say("Couldn't save. Check the Wi-Fi and try again."); })
+      .then(function () { saveBtn.disabled = false; });
+  });
+
   window.addEventListener("resize", layout);
   window.addEventListener("orientationchange", function () { setTimeout(layout, 200); });
   layout();
@@ -367,6 +428,6 @@
   }
 
   // Exposed for automated browser tests only.
-  window.__board = { layers: function () { return layers; }, fit: fit, hit: hit,
+  window.__board = { layers: function () { return layers; }, fit: fit, hit: hit, wearIds: wearIds,
                      scale: function () { return k; }, selected: function () { return selected; } };
 })();
