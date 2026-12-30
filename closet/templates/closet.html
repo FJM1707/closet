@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+<form id="upload" class="card" method="post" action="{{ url_for('items.upload') }}" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>Add clothes</h2>
+  <p class="muted">One item per photo. Up to {{ max_files }} photos at a time.</p>
+  <fieldset class="choices">
+    <legend>These photos are</legend>
+    {% for key, label, _ in categories %}
+    <label class="choice">
+      <input type="radio" name="category" value="{{ key }}" {{ 'checked' if key == upload_category }} required>
+      <span>{{ label }}</span>
+    </label>
+    {% endfor %}
+  </fieldset>
+  <label class="btn btn-secondary filepick">
+    <input id="photos" type="file" name="photos" accept="image/*,.heic,.heif" multiple required>
+    <span id="photos-label">Choose photos</span>
+  </label>
+  <button class="btn btn-primary" id="upload-btn" type="submit">Upload</button>
+</form>
+
+{% if unreviewed %}
+<a class="btn btn-primary review-btn" href="{{ url_for('items.review') }}">Review details ({{ unreviewed }} item{{ 's' if unreviewed != 1 }})</a>
+{% endif %}
+<nav class="filters" aria-label="Filter by category">
+  <a class="chip {{ 'active' if not current }}" href="{{ url_for('items.closet') }}">All <span>{{ total }}</span></a>
+  {% for key, _, plural in categories %}
+  <a class="chip {{ 'active' if current == key }}" href="{{ url_for('items.closet', c=key) }}">{{ plural }} <span>{{ counts.get(key, 0) }}</span></a>
+  {% endfor %}
+</nav>
+
+{% if items %}
+<ul class="grid">
+  {% for item in items %}
+  <li class="tile" data-id="{{ item.id }}" {% if item.bg_status in ('pending', 'processing') %}data-pending{% endif %}>
+    <a class="tile-img" href="{{ url_for('items.edit', item_id=item.id) }}">
+      <img src="{{ image_url(item) }}" alt="{{ item.name or labels[item.category] }}" loading="lazy">
+      {% if item.bg_status in ('pending', 'processing') %}
+      <span class="badge">Removing background…</span>
+      {% elif not item.details_confirmed %}
+      <span class="badge badge-muted">Needs details</span>
+      {% elif item.bg_status == 'failed' %}
+      <span class="badge badge-muted">Original photo</span>
+      {% endif %}
+    </a>
+    <div class="tile-name">{{ item.name or labels[item.category] }}</div>
+    <div class="tile-actions">
+      <a class="btn btn-small" href="{{ url_for('items.edit', item_id=item.id) }}">Edit</a>
+      <a class="btn btn-small btn-danger-outline" href="{{ url_for('items.delete', item_id=item.id) }}">Delete</a>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">{% if current %}Nothing in this category yet.{% else %}Your closet is empty. Add some photos above.{% endif %}</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='closet.js') }}"></script>{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Edit item · Closet{% endblock %}
+{% macro chip(name, value, label, checked, kind='radio', extra='') -%}
+<label class="choice {{ extra }}">
+  <input type="{{ kind }}" name="{{ name }}" value="{{ value }}" {{ 'checked' if checked }}>
+  <span>{{ caller() if caller else label }}</span>
+</label>
+{%- endmacro %}
+{% block content %}
+<a class="back" href="{{ url_for('items.closet', c=item.category) }}">← Back to closet</a>
+<div class="edit-layout">
+  <figure class="card preview">
+    <img src="{{ image_url(item, 'full') }}" alt="{{ item.name or 'Item photo' }}">
+    <figcaption>
+      {% if item.bg_status in ('pending', 'processing') %}Background removal is in progress. Refresh in a moment.
+      {% elif item.bg_status == 'failed' %}Background removal didn't work, so the original photo is used. {{ item.bg_error or '' }}
+      {% elif item.use_cutout %}Showing the background-removed version.
+      {% else %}Showing the original photo.{% endif %}
+    </figcaption>
+    <p class="detect" id="detect">
+      {% if item.analysis_status in ('pending', 'processing') %}Detecting color and type…
+      {% elif item.analysis_status == 'done' %}
+        Detected: {% if sug.color %}<i class="sw sw-{{ sug.color }}"></i> {{ A.COLOR_LABEL[sug.color] }}{% endif %}
+        {% if sug.types.get(item.category) %} · looks like {{ sug.types[item.category]|lower }}{% endif %}
+        {% if sug.best and sug.best[1] != item.category and sug.best[2] > 0.5 %}
+        <br><span class="muted">It may be a {{ sug.best[0]|lower }} instead. Change the category if so.</span>
+        {% endif %}
+      {% else %}Couldn't detect the color or type; please pick them.{% endif %}
+    </p>
+    {% if item.bg_status in ('done', 'failed') %}
+    <form method="post" action="{{ url_for('items.retry', item_id=item.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-secondary">Redo background removal</button>
+    </form>
+    {% endif %}
+  </figure>
+
+  <form class="card details" method="post" id="details">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <fieldset class="choices">
+      <legend>Category</legend>
+      {% for key, label, _ in categories %}{{ chip('category', key, label, key == item.category) }}{% endfor %}
+    </fieldset>
+
+    {% for cat, names in A.TYPE_NAMES.items() %}
+    <fieldset class="choices type-group" data-cat="{{ cat }}" {% if cat != item.category %}hidden{% endif %}>
+      <legend>Type</legend>
+      {% for t in names %}
+        {% set is_sug = sug.types.get(cat) == t %}
+        {{ chip('type_' ~ cat, t, t ~ (' ✓' if is_sug and not item.type else ''), cur.type_by_cat.get(cat) == t, extra='suggested' if is_sug else '') }}
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
+
+    <fieldset class="choices colors">
+      <legend>Main color</legend>
+      {% for key, label, _ in A.COLORS %}
+      {% call chip('color', key, label, cur.color == key, extra='suggested' if sug.color == key else '') %}<i class="sw sw-{{ key }}"></i>{{ label }}{% endcall %}
+      {% endfor %}
+    </fieldset>
+
+    <fieldset class="choices">
+      <legend>Pattern</legend>
+      {% for key, label, bold in A.PATTERNS %}{{ chip('pattern', key, label, cur.pattern == key) }}{% endfor %}
+    </fieldset>
+
+    <fieldset class="choices scale">
+      <legend>Formality</legend>
+      {% for n, label in A.FORMALITY %}{{ chip('formality', n, label, cur.formality == n) }}{% endfor %}
+    </fieldset>
+
+    <fieldset class="choices scale">
+      <legend>Warmth</legend>
+      {% for n, label in A.WARMTH %}{{ chip('warmth', n, label, cur.warmth == n) }}{% endfor %}
+    </fieldset>
+
+    <fieldset class="choices layers" id="layers" {% if item.category not in A.LAYERABLE %}hidden{% endif %}>
+      <legend>Can be worn as (pick one or more)</legend>
+      {% for key, label in A.LAYERS %}{{ chip('layer', key, label, key in cur.layers, kind='checkbox') }}{% endfor %}
+    </fieldset>
+
+    <label for="name">Name <span class="muted">(optional)</span></label>
+    <input id="name" name="name" value="{{ item.name }}" maxlength="80" placeholder="e.g. Grey wool sweater">
+    <label for="notes">Notes</label>
+    <textarea id="notes" name="notes" maxlength="500" rows="2">{{ item.notes }}</textarea>
+    {% if item.bg_status == 'done' %}
+    <label class="toggle">
+      <input type="checkbox" name="use_cutout" value="1" {{ 'checked' if item.use_cutout }}>
+      <span>Use background-removed image</span>
+    </label>
+    {% else %}
+    <input type="hidden" name="use_cutout" value="{{ '1' if item.use_cutout else '0' }}">
+    {% endif %}
+    {% if more_to_review %}
+    <button class="btn btn-primary" type="submit" name="then" value="next">Save and review next</button>
+    <button class="btn btn-secondary" type="submit" name="then" value="closet">Save</button>
+    {% else %}
+    <button class="btn btn-primary" type="submit" name="then" value="closet">Save</button>
+    {% endif %}
+    <a class="btn btn-danger-outline" href="{{ url_for('items.delete', item_id=item.id) }}">Delete item</a>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='item_edit.js') }}"></script>{% endblock %}

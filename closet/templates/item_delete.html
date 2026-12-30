@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Delete item · Closet{% endblock %}
+{% block content %}
+<div class="card confirm">
+  <img class="confirm-img" src="{{ image_url(item) }}" alt="">
+  <h2>Delete {{ item.name or labels[item.category]|lower }}?</h2>
+  <p class="muted">The photo is removed from the closet. It stays in any backup you made earlier.</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-danger" type="submit">Delete</button>
+  </form>
+  <a class="btn btn-secondary" href="{{ url_for('items.closet', c=item.category) }}">Cancel</a>
+</div>
+{% endblock %}

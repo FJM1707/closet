@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Outfits · Closet{% endblock %}
+{% block content %}
+<form class="card" method="post" action="{{ url_for('outfits.suggest') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <fieldset class="choices">
+    <legend>Occasion</legend>
+    {% for key, label, _ in R.OCCASIONS %}
+    <label class="choice"><input type="radio" name="occasion" value="{{ key }}" {{ 'checked' if ctx.occasion == key }} required><span>{{ label }}</span></label>
+    {% endfor %}
+  </fieldset>
+  <fieldset class="choices weather">
+    <legend>Weather</legend>
+    {% for key, label, hint in R.WEATHER %}
+    <label class="choice"><input type="radio" name="weather" value="{{ key }}" {{ 'checked' if ctx.weather == key }} required><span>{{ label }}<small>{{ hint }}</small></span></label>
+    {% endfor %}
+  </fieldset>
+  <label class="toggle"><input type="checkbox" name="rain" value="1" {{ 'checked' if ctx.rain }}><span>Rain expected</span></label>
+  <button class="btn btn-primary">Suggest 3 outfits</button>
+  <a class="btn btn-secondary" href="{{ url_for('outfits.saved') }}">Saved outfits</a>
+</form>
+
+{% if draft %}
+  {% for note in draft.notes %}<p class="flash note">{{ note }}</p>{% endfor %}
+  {% if dropped %}<p class="flash note">{{ dropped }} outfit{{ 's were' if dropped != 1 else ' was' }} removed because a piece in it was deleted. Tap New ideas to fill the gap.</p>{% endif %}
+  {% if cards %}
+  <div class="outfit-head">
+    <h2>{{ R.OCCASION_LABEL[draft.ctx.occasion] }}, {{ R.WEATHER_LABEL[draft.ctx.weather]|lower }}{{ ', rain' if draft.ctx.rain }}</h2>
+    <form method="post" action="{{ url_for('outfits.again') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-secondary">New ideas (keep locked pieces)</button>
+    </form>
+  </div>
+  <div class="outfits">
+    {% for c in cards %}
+    <article class="card outfit" id="outfit-{{ c.n }}">
+      <div class="looks">
+        <figure><img src="{{ c.img }}" alt="Outfit {{ loop.index }}"><figcaption>{% if c.img_off %}With outer layer{% else %}The look{% endif %}</figcaption></figure>
+        {% if c.img_off %}<figure><img src="{{ c.img_off }}" alt="Outfit {{ loop.index }} without the outer layer"><figcaption>Outer layer off</figcaption></figure>{% endif %}
+      </div>
+      <p class="reason">{{ c.reason }}</p>
+      <ul class="slots">
+        {% for slot in R.SLOTS %}
+        {% set p = c.o[slot] %}
+        {% if p or slot in ('mid', 'outer') and R.plan(draft.ctx)[slot] != 'no' %}
+        {% if not (slot == 'bottom' and c.o.base and c.o.base.category == 'dress') %}
+        <li class="slot {{ 'locked' if slot in c.entry.locked }}">
+          <span class="slot-img">{% if p %}<img src="{{ image_url(p) }}" alt="">{% endif %}</span>
+          <span class="slot-text"><small>{{ R.SLOT_LABEL[slot] }}</small>{% if p %}{{ p.type or p.name or p.category|capitalize }}{% else %}<em class="muted">None</em>{% endif %}</span>
+          <form method="post" action="{{ url_for('outfits.swap', n=c.n, slot=slot) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-small" {{ 'disabled' if slot in c.entry.locked }}>{{ 'Add' if not p else 'Swap' }}</button>
+          </form>
+          {% if p %}
+          <form method="post" action="{{ url_for('outfits.lock', n=c.n, slot=slot) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-small {{ 'btn-on' if slot in c.entry.locked }}" aria-pressed="{{ 'true' if slot in c.entry.locked else 'false' }}">{{ 'Locked' if slot in c.entry.locked else 'Lock' }}</button>
+          </form>
+          {% endif %}
+        </li>
+        {% endif %}
+        {% endif %}
+        {% endfor %}
+      </ul>
+      <div class="outfit-actions">
+        <form method="post" action="{{ url_for('outfits.new_one', n=c.n) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-secondary">New idea</button>
+        </form>
+        <form method="post" action="{{ url_for('outfits.save', n=c.n) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-secondary" {{ 'disabled' if c.entry.saved_id }}>{{ 'Saved' if c.entry.saved_id else 'Save' }}</button>
+        </form>
+        <form method="post" action="{{ url_for('outfits.worn', n=c.n) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-primary" {{ 'disabled' if c.entry.worn }}>{{ 'Worn today' if c.entry.worn else 'Wore it today' }}</button>
+        </form>
+        <a class="btn btn-secondary" href="{{ url_for('body.dress', ids=c.ids) }}">Try on</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Log in · Closet{% endblock %}
+{% block content %}
+{% if locked %}
+  <p class="flash">Too many wrong attempts. Try again in about {{ locked }} minute{{ 's' if locked != 1 }}.</p>
+{% else %}
+  <form method="post" class="card login">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+    <button type="submit">Log in</button>
+  </form>
+{% endif %}
+{% endblock %}

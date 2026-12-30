@@ -1,0 +1,31 @@
+# Python
+.venv/
+models/
+__pycache__/
+*.pyc
+
+# Secrets: password hash and Flask secret key
+instance/
+.env
+*.pem
+*.key
+
+# User data: database and photos
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite*
+*.jpg
+*.jpeg
+*.png
+*.heic
+*.heif
+
+# Editor / OS
+.DS_Store
+*.swp
+
+# Allow app assets in static/
+!closet/static/**

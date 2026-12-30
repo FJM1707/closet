@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Backup · Closet{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Back up</h2>
+  <p class="muted">Saves every item and photo into one file on the server. Download it to keep a copy on the iPad (it goes to the Files app). The newest {{ keep }} backups are kept on the server.</p>
+  <form method="post" action="{{ url_for('backup.create') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-primary">Create backup</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Saved backups</h2>
+  {% if backups %}
+  <ul class="backups">
+    {% for b in backups %}
+    <li>
+      <div>
+        <strong>{{ b.when }}</strong>{% if b.pre_restore %} <span class="tag">before restore</span>{% endif %}<br>
+        <span class="muted">{{ b.items }} items · {{ b.size }}</span>
+      </div>
+      <div class="row-actions">
+        <a class="btn btn-small" href="{{ url_for('backup.download', name=b.name) }}">Download</a>
+        <a class="btn btn-small btn-danger-outline" href="{{ url_for('backup.restore_saved', name=b.name) }}">Restore</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No backups yet.</p>
+  {% endif %}
+</section>
+
+<form class="card" method="post" action="{{ url_for('backup.restore_upload') }}" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>Restore from a file</h2>
+  <p class="muted">Replaces everything in the closet with the backup. Your current closet is saved as a backup first.</p>
+  <label class="btn btn-secondary filepick">
+    <input type="file" name="backup" accept=".zip,application/zip" required>
+    <span>Choose backup file</span>
+  </label>
+  <label class="toggle">
+    <input type="checkbox" name="confirm" value="yes" required>
+    <span>Replace my closet with this backup</span>
+  </label>
+  <button class="btn btn-danger">Restore</button>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='closet.js') }}"></script>{% endblock %}

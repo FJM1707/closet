@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Dress up · Closet{% endblock %}
+{% block body_class %}page-board{% endblock %}
+{% block content %}
+<div class="board">
+  <div class="stage-wrap" id="stage-wrap">
+    <div class="stage" id="stage">
+      <img id="body-img" class="body-img" src="{{ board.body.src }}" alt="You" draggable="false">
+    </div>
+    {% if body_pending %}<p class="stage-note">Your background is still being removed. Reload in a minute for the cut-out.</p>{% endif %}
+  </div>
+  <aside class="tray">
+    <div class="toolbar" id="toolbar" hidden>
+      <button type="button" class="btn btn-small" data-action="back">Back</button>
+      <button type="button" class="btn btn-small" data-action="forward">Forward</button>
+      <button type="button" class="btn btn-small" data-action="smaller">Smaller</button>
+      <button type="button" class="btn btn-small" data-action="bigger">Bigger</button>
+      <button type="button" class="btn btn-small" data-action="refit">Re-fit</button>
+      <button type="button" class="btn btn-small btn-danger-outline" data-action="remove">Remove</button>
+    </div>
+    <p class="muted tray-hint" id="tray-hint">Tap a piece to put it on. Drag to move, pinch to resize, twist to rotate.</p>
+    {% if items %}
+    <nav class="filters tray-filters" id="tray-filters" aria-label="Category">
+      {% for key, _, plural in categories %}
+      <button type="button" class="chip {{ 'active' if loop.first }}" data-cat="{{ key }}">{{ plural }}</button>
+      {% endfor %}
+    </nav>
+    <ul class="tray-grid" id="tray-grid">
+      {% for item in items %}
+      <li data-cat="{{ item.category }}" {% if item.category != categories[0][0] %}hidden{% endif %}>
+        <button type="button" class="tray-item" data-id="{{ item.id }}" aria-label="{{ item.name or item.category }}">
+          <img src="{{ image_url(item) }}" alt="" loading="lazy" draggable="false">
+        </button>
+      </li>
+      {% endfor %}
+    </ul>
+    <button type="button" class="btn btn-secondary" id="clear">Take everything off</button>
+    {% else %}
+    <p class="muted">No clothes yet. <a href="{{ url_for('items.closet') }}">Add some to your closet</a>.</p>
+    {% endif %}
+  </aside>
+</div>
+<script type="application/json" id="board-data">{{ board|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='board.js') }}"></script>{% endblock %}

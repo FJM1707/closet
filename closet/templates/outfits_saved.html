@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Saved outfits · Closet{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('outfits.index') }}">← Back to suggestions</a>
+<h2>Saved outfits</h2>
+{% if cards %}
+<div class="outfits">
+  {% for c in cards %}
+  <article class="card outfit">
+    {% if c.img %}<div class="looks"><figure><img src="{{ c.img }}" alt="Saved outfit"></figure></div>{% endif %}
+    <p class="reason">{{ c.row.reason }}</p>
+    <p class="muted">{{ R.OCCASION_LABEL.get(c.row.occasion, '') }}, {{ R.WEATHER_LABEL.get(c.row.weather, '')|lower }}{{ ', rain' if c.row.rain }} ·
+      {% if c.row.last_worn %}worn {{ c.row.times }} time{{ 's' if c.row.times != 1 }}, last on {{ c.row.last_worn }}{% else %}not worn yet{% endif %}</p>
+    {% if not c.complete %}<p class="flash note">A piece of this outfit was deleted from the closet.</p>{% endif %}
+    <div class="outfit-actions">
+      <form method="post" action="{{ url_for('outfits.saved_worn', oid=c.row.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-primary">Wore it today</button>
+      </form>
+      {% if c.ids %}<a class="btn btn-secondary" href="{{ url_for('body.dress', ids=c.ids) }}">Try on</a>{% endif %}
+      <form method="post" action="{{ url_for('outfits.saved_delete', oid=c.row.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-danger-outline">Delete</button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<p class="empty">No saved outfits yet.</p>
+{% endif %}
+{% endblock %}

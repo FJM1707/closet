@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}My photo · Closet{% endblock %}
+{% block content %}
+{% if not body %}
+<form class="card" method="post" action="{{ url_for('body.upload') }}" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>Add a photo of yourself</h2>
+  <p class="muted">This is the base for the dress-up board. It stays on this computer and is only shown after login.</p>
+  <ul class="tips">
+    <li>Full length, head to feet, facing the camera</li>
+    <li>Arms a little away from your sides</li>
+    <li>Fitted clothes, and a plain wall behind you if you can</li>
+    <li>Camera at about waist height, not tilted</li>
+  </ul>
+  <label class="btn btn-secondary filepick">
+    <input type="file" name="photo" accept="image/*,.heic,.heif" required>
+    <span>Choose photo</span>
+  </label>
+  <button class="btn btn-primary">Upload</button>
+</form>
+{% else %}
+<div class="edit-layout">
+  <figure class="card preview" id="body-preview" {% if body.bg_status in ('pending', 'processing') %}data-pending{% endif %}>
+    <img src="{{ body_src }}" alt="Your photo">
+    <figcaption>
+      {% if body.bg_status in ('pending', 'processing') %}Removing the background… this page updates by itself.
+      {% elif body.bg_status == 'failed' %}Background removal didn't work, so the original photo is used. {{ body.bg_error or '' }}
+      {% elif body.use_cutout %}Showing the background-removed version.
+      {% else %}Showing the original photo.{% endif %}
+    </figcaption>
+  </figure>
+  <div class="card">
+    <h2>Your photo</h2>
+    {% if has_points %}
+    <a class="btn btn-primary" href="{{ url_for('body.dress') }}">Open dress-up board</a>
+    <a class="btn btn-secondary" href="{{ url_for('body.points') }}">Re-mark body points</a>
+    {% else %}
+    <p class="muted">Next, tap your shoulders, hips and ankles so clothes land in the right place.</p>
+    <a class="btn btn-primary" href="{{ url_for('body.points') }}">Mark body points</a>
+    {% endif %}
+    {% if body.bg_status == 'done' %}
+    <form method="post" action="{{ url_for('body.options') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="toggle">
+        <input type="checkbox" name="use_cutout" value="1" {{ 'checked' if body.use_cutout }}>
+        <span>Use background-removed image</span>
+      </label>
+      <button class="btn btn-secondary">Save</button>
+    </form>
+    {% endif %}
+    {% if body.bg_status in ('done', 'failed') %}
+    <form method="post" action="{{ url_for('body.retry') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-secondary">Redo background removal</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ url_for('body.upload') }}" enctype="multipart/form-data" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="btn btn-secondary filepick">
+        <input type="file" name="photo" accept="image/*,.heic,.heif" required>
+        <span>Replace photo…</span>
+      </label>
+      <button class="btn btn-secondary">Upload replacement</button>
+    </form>
+    <a class="btn btn-danger-outline" href="{{ url_for('body.delete') }}">Delete my photo</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='me.js') }}"></script>{% endblock %}

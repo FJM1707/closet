@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Restore · Closet{% endblock %}
+{% block content %}
+<form class="card confirm" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>Restore this backup?</h2>
+  <p>Made {{ manifest.get('created_at', 'at an unknown time') }} with {{ manifest.get('items', '?') }} items.</p>
+  <p class="muted">Everything in the closet now is replaced. Your current closet is saved as a backup first, so you can undo this.</p>
+  <label class="toggle">
+    <input type="checkbox" name="confirm" value="yes" required>
+    <span>Replace my closet with this backup</span>
+  </label>
+  <button class="btn btn-danger" type="submit">Restore</button>
+  <a class="btn btn-secondary" href="{{ url_for('backup.index') }}">Cancel</a>
+</form>
+{% endblock %}

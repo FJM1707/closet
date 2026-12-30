@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Body points · Closet{% endblock %}
+{% block content %}
+<div class="points-layout">
+  <div class="card points-help">
+    <h2>Mark your body points</h2>
+    <p class="prompt" id="prompt" aria-live="polite">Tap the outer edge of one shoulder.</p>
+    <ol class="steps" id="steps">
+      <li>Shoulder</li><li>Other shoulder</li><li>Hip (widest point)</li>
+      <li>Other hip</li><li>Ankle</li><li>Other ankle</li>
+    </ol>
+    <div class="row-actions">
+      <button type="button" class="btn btn-secondary" id="undo">Undo</button>
+      <button type="button" class="btn btn-secondary" id="restart">Start over</button>
+    </div>
+    <form method="post" id="points-form" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% for i in range(6) %}
+      <input type="hidden" name="p{{ i }}_x"><input type="hidden" name="p{{ i }}_y">
+      {% endfor %}
+      <button class="btn btn-primary" id="save" disabled>Save points</button>
+    </form>
+    <a class="btn btn-secondary" href="{{ url_for('body.me') }}">Cancel</a>
+  </div>
+  <div class="points-stage" id="points-stage">
+    <img id="points-img" src="{{ src }}" alt="Your photo" draggable="false">
+  </div>
+</div>
+<script type="application/json" id="points-data">{{ existing|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='points.js') }}"></script>{% endblock %}

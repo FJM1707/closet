@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Delete photo · Closet{% endblock %}
+{% block content %}
+<div class="card confirm">
+  <img class="confirm-img" src="{{ body_thumb }}" alt="">
+  <h2>Delete your photo?</h2>
+  <p class="muted">It's removed along with your body points. Copies stay in backups made earlier.</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-danger" type="submit">Delete</button>
+  </form>
+  <a class="btn btn-secondary" href="{{ url_for('body.me') }}">Cancel</a>
+</div>
+{% endblock %}
