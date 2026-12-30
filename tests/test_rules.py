@@ -114,8 +114,8 @@ def test_explain_is_short_and_specific():
                mid=P("mid", "Sweater", "burgundy", warmth=4), shoes=P("shoes", "Loafers", "brown"),
                outer=P("outer", "Raincoat", "navy", warmth=4))
     text = R.explain(o, {"occasion": "smart", "weather": "cool", "rain": True})
-    assert "burgundy sweater" in text and "cool weather" in text
-    assert text.endswith(".") and len(text) < 220
+    assert text == "Burgundy sweater with neutrals. Navy raincoat for the rain."
+    assert ";" not in text and "pop of color" not in text
 
 
 def test_missing_messages():
@@ -139,7 +139,7 @@ def test_style_notes_in_rules():
                  shoes=P("shoes", "Sneakers", "white"))
     no_style = dict(CASUAL_MILD)
     assert R.score(fav, ctx) - R.score(plain, ctx) > R.score(fav, no_style) - R.score(plain, no_style)
-    assert "your favorite olive in the t-shirt" in R.explain(fav, ctx)
+    assert R.explain(fav, ctx).startswith("Uses your olive t-shirt, a color you like.")
 
 
 def test_laundry_never_pair_and_ratings_rules():
@@ -163,4 +163,24 @@ def test_laundry_never_pair_and_ratings_rules():
     lots = R.learn([(ids, 1)] * 20, by_id)
     gain = R.score(other, {**CASUAL_MILD, "learned": lots}) - R.score(other, CASUAL_MILD)
     assert 0 < gain <= R.RATED_PAIR_CAP + R.RATED_COLOR_PAIR_CAP + 2 * R.RATED_ITEM_CAP
-    assert "pairs you gave a thumbs up" in R.explain(other, {**CASUAL_MILD, "learned": up})
+    assert "You liked the white t-shirt with the denim jeans before." in \
+        R.explain(other, {**CASUAL_MILD, "learned": up})
+
+
+def test_reasons_read_plainly():
+    tee, jeans = P("top", "T-shirt", "white"), P("bottom", "Jeans", "denim", warmth=3)
+    sneakers = P("shoes", "Sneakers", "white")
+    cold = {"occasion": "casual", "weather": "cold", "rain": False}
+    o = outfit(base=tee, bottom=jeans, shoes=sneakers, mid=P("mid", "Sweater", "grey", warmth=4),
+               outer=P("outer", "Coat", "charcoal", warmth=5))
+    assert R.explain(o, cold) == "All neutrals. Grey sweater and charcoal coat for the cold."
+    hot = outfit(base=P("top", "T-shirt", "red", warmth=1), bottom=P("bottom", "Shorts", "navy", warmth=1),
+                 shoes=sneakers)
+    assert R.explain(hot, {**cold, "weather": "hot"}) == "Red t-shirt with neutrals. Light enough for the heat."
+    work = outfit(base=P("top", "Shirt", "white", pattern="stripes", formality=4),
+                  bottom=P("bottom", "Trousers", "navy", formality=4), shoes=P("shoes", "Loafers", "brown", formality=4))
+    assert R.explain(work, {"occasion": "work", "weather": "warm", "rain": False}) == \
+        "White shirt is the only pattern. Fine for the office."
+    pair = outfit(base=P("top", "Blouse", "pink"), bottom=P("bottom", "Skirt", "light_blue"), shoes=sneakers)
+    assert R.explain(pair, {"occasion": "casual", "weather": "warm", "rain": False}) == \
+        "Light blue and pink go together."

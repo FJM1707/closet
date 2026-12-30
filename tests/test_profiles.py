@@ -142,7 +142,7 @@ def test_favorite_colors_lean_in_and_show_in_reason(auth, app):
     assert after > before
     html = auth.get("/outfits/").get_data(as_text=True)
     if "olive" in html.lower():
-        assert "your favorite olive" in html.lower()
+        assert "a color you like" in html.lower()
 
 
 def test_preferred_formality_nudges_within_occasion(auth, app):

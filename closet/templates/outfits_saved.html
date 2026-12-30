@@ -9,7 +9,7 @@
   {% for c in cards %}
   <article class="card outfit">
     {% if c.img %}<div class="looks"><figure><img src="{{ c.img }}" alt="Saved outfit"></figure></div>{% endif %}
-    <p class="reason">{{ c.row.reason }}</p>
+    <p class="reason">{{ c.reason }}</p>
     <p class="muted">{{ R.OCCASION_LABEL.get(c.row.occasion, '') }}, {{ R.WEATHER_LABEL.get(c.row.weather, '')|lower }}{{ ', rain' if c.row.rain }} ·
       {% if c.row.last_worn %}worn {{ c.row.times }} time{{ 's' if c.row.times != 1 }}, last on {{ c.row.last_worn }}{% else %}not worn yet{% endif %}</p>
     {% if not c.complete %}<p class="flash note">A piece of this outfit was deleted from the closet.</p>{% endif %}

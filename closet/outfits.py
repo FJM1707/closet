@@ -573,7 +573,12 @@ def saved():
         for it in db.execute("SELECT slot, item_id FROM outfit_item WHERE outfit_id = ?", (r["id"],)):
             slots[it["slot"]] = by_id.get(it["item_id"])
         o = slots
-        cards.append({"row": r, "o": o, "complete": o["base"] is not None and o["shoes"] is not None,
+        complete = o["base"] is not None and o["shoes"] is not None
+        reason = r["reason"]
+        if complete and r["occasion"] in R.OCCASION_TARGET and r["weather"] in R.LAYER_PLAN:
+            reason = R.explain(o, full_ctx({"occasion": r["occasion"], "weather": r["weather"],
+                                            "rain": bool(r["rain"])}, items=list(by_id.values())))
+        cards.append({"row": r, "o": o, "complete": complete, "reason": reason,
                       "rating": rating_of(ids_of(o)) if o["base"] is not None else 0,
                       "img": preview_url(o, True, body) if o["base"] is not None else None,
                       "ids": ",".join(str(o[s]["id"]) for s in R.SLOTS if o.get(s))})

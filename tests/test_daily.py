@@ -36,6 +36,7 @@ def test_today_asks_for_weather_then_suggests(auth, app):
     ids, html = today_ids(auth)
     assert ids and "Wear it" in html and "Show another" in html
     assert 'class="tap on" name="weather" value="cool"' in html
+    assert "41–54°F" in html and "°C" not in html
     conn = db(app)
     assert conn.execute("SELECT weather, rain FROM day_weather").fetchone()[:] == ("cool", 1)
 
@@ -162,7 +163,7 @@ def test_thumbs_down_never_again_and_thumbs_up_learns(auth, app):
     after = count_pair()
     assert after >= before and after > 0
     html = auth.get("/outfits/").get_data(as_text=True)
-    assert "pairs you gave a thumbs up" in html
+    assert "You liked the" in html
     # ratings are per person and ignore other people's items
     sam = new_profile(auth, "Sam")
     auth.post("/rate", data={"csrf_token": t, "ids": ",".join(map(str, ids)), "value": "1"})

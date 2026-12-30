@@ -30,13 +30,13 @@ OUTER_FORMALITY_TOLERANCE = 2  # a good coat goes over casual clothes too
 MAX_FORMALITY_SPREAD = 2  # most and least formal piece at most 2 apart
 
 # ----------------------------------------------------------------- weather
-# key, label, temperature hint
+# key, label, temperature hint (Fahrenheit)
 WEATHER = [
-    ("hot", "Hot", "25°C+ · 77°F+"),
-    ("warm", "Warm", "18–25°C · 64–77°F"),
-    ("mild", "Mild", "12–18°C · 54–64°F"),
-    ("cool", "Cool", "5–12°C · 41–54°F"),
-    ("cold", "Cold", "below 5°C · 41°F"),
+    ("hot", "Hot", "77°F and up"),
+    ("warm", "Warm", "64–77°F"),
+    ("mild", "Mild", "54–64°F"),
+    ("cool", "Cool", "41–54°F"),
+    ("cold", "Cold", "below 41°F"),
 ]
 WEATHER_LABEL = {k: label for k, label, _ in WEATHER}
 
@@ -316,42 +316,69 @@ def _name(p):
     return f"{c} {t}".strip().lower() if c else t.lower()
 
 
-def explain(outfit, ctx):
-    """One short sentence: formality, color and weather."""
-    parts = []
-    parts.append(f"{OCCASION_LABEL[ctx['occasion']]} level throughout")
-    ps = pieces(outfit)
-    accents = [p for p in ps if color(p) and color(p) not in NEUTRALS]
-    if not accents:
-        parts.append("all neutral colors")
-    elif len({color(p) for p in accents}) == 1:
-        parts.append(f"the {_name(accents[0])} is the one pop of color")
-    else:
-        parts.append(" and ".join(sorted({COLOR_LABEL[color(p)].lower() for p in accents}))
-                     + " work together")
+def _cap(text):
+    return text[0].upper() + text[1:]
+
+
+def _and(names):
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _color_note(ps, ctx):
+    """One sentence about color or pattern: the most notable thing only."""
     favs = style(ctx)["favorite"]
     fav = [p for p in ps if color(p) in favs]
     if fav:
-        parts.append(f"your favorite {COLOR_LABEL[color(fav[0])].lower()} "
-                     f"in the {(fav[0]['type'] or fav[0]['category']).lower()}")
+        return f"Uses your {_name(fav[0])}, a color you like."
     bold = [p for p in ps if pattern(p) in BOLD_PATTERNS]
     if bold:
-        parts.append(f"one bold pattern ({_name(bold[0])})")
-    layers = [outfit[s] for s in ("mid", "outer") if outfit.get(s) is not None]
-    w = WEATHER_LABEL[ctx["weather"]].lower()
-    if layers:
-        parts.append(" and ".join(_name(p) for p in layers) + f" for {w} weather")
-    else:
-        parts.append(f"light enough for {w} weather")
-    if ctx.get("rain") and outfit.get("outer") is not None \
-            and outfit["outer"]["type"] in RAIN_OUTER_TYPES:
-        parts.append("covered for rain")
+        return f"{_cap(_name(bold[0]))} is the only pattern."
+    accents = [p for p in ps if color(p) and color(p) not in NEUTRALS]
+    colors = sorted({color(p) for p in accents})
+    if not colors:
+        return "All neutrals."
+    if len(colors) == 1:
+        return f"{_cap(_name(accents[0]))} with neutrals."
+    a, b = (COLOR_LABEL[c].lower() for c in colors[:2])
+    if frozenset(colors[:2]) in GOOD_PAIRS:
+        return f"{_cap(a)} and {b} go together."
+    return f"{_cap(a)} with {b}."
+
+
+def _extra_note(outfit, ps, ctx):
+    """At most one more sentence: a liked pairing, rain, layers or the occasion."""
     learned = ctx.get("learned")
-    if learned and any(learned["pair"].get(frozenset((a["id"], b["id"])), 0) > 0
-                       for a, b in combinations(ps, 2)):
-        parts.insert(1, "pairs you gave a thumbs up")
-    text = "; ".join(parts[:4])
-    return text[0].upper() + text[1:] + "."
+    if learned:
+        liked = [(a, b) for a, b in combinations(ps, 2)
+                 if learned["pair"].get(frozenset((a["id"], b["id"])), 0) > 0]
+        if liked:
+            a, b = liked[0]
+            return f"You liked the {_name(a)} with the {_name(b)} before."
+    outer = outfit.get("outer")
+    if ctx.get("rain") and outer is not None and outer["type"] in RAIN_OUTER_TYPES:
+        return f"{_cap(_name(outer))} for the rain."
+    layers = [_name(outfit[s]) for s in ("mid", "outer") if outfit.get(s) is not None]
+    weather = ctx["weather"]
+    if layers:
+        if weather == "cold":
+            return f"{_cap(_and(layers))} for the cold."
+        if weather == "cool":
+            return f"{_cap(_and(layers))} for the cool air."
+        return f"{_cap(_and(layers))} in case it gets cool."
+    if weather == "hot":
+        return "Light enough for the heat."
+    return {
+        "work": "Fine for the office.",
+        "formal": "Dressed up all the way.",
+        "home": "Easy to wear around the house.",
+    }.get(ctx["occasion"])
+
+
+def explain(outfit, ctx):
+    """A short, plain reason: one or two sentences naming the actual pieces."""
+    ps = pieces(outfit)
+    parts = [_color_note(ps, ctx), _extra_note(outfit, ps, ctx)]
+    return " ".join(p for p in parts if p)
 
 
 # --------------------------------------------------------------- diagnosis
