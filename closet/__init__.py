@@ -41,7 +41,7 @@ def load_config(test_config=None):
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=False,  # set True once TLS is in place
-        PERMANENT_SESSION_LIFETIME=timedelta(days=14),
+        PERMANENT_SESSION_LIFETIME=timedelta(days=365),  # log in once per device
     )
     if test_config:
         config.update(test_config)

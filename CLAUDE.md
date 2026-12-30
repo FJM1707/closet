@@ -48,7 +48,8 @@ iPad over home Wi-Fi. Runs on a Debian 13 laptop now, moves to a Raspberry Pi la
 
 - Password: one household password, scrypt hash in `instance/secrets.json`
   (mode 600), set with `scripts/set_password.py`. Never store or log plaintext.
-- Sessions: signed cookie, HttpOnly, SameSite=Lax; session cleared on login.
+- Sessions: signed cookie, HttpOnly, SameSite=Lax; session cleared on login;
+  lasts a year so each device logs in once (the user chose this).
   Set `SESSION_COOKIE_SECURE` once TLS is added.
 - Failed logins are rate limited per IP (stored in SQLite).
 - CSRF token on every POST form (Flask-WTF).
