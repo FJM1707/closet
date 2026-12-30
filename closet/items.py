@@ -8,6 +8,7 @@ import json
 from . import attributes as A
 from . import images
 from .db import get_db
+from .profiles import pid
 
 bp = Blueprint("items", __name__)
 
@@ -25,7 +26,6 @@ CATEGORY_KEYS = {c[0] for c in CATEGORIES}
 CATEGORY_LABEL = {c[0]: c[1] for c in CATEGORIES}
 
 MAX_FILES = 30
-PROFILE_ID = 1  # profiles arrive in a later phase
 
 
 def image_url(item, size="thumb"):
@@ -41,7 +41,7 @@ def image_url(item, size="thumb"):
 
 def _get_item(item_id):
     item = get_db().execute(
-        "SELECT * FROM item WHERE id = ? AND profile_id = ?", (item_id, PROFILE_ID)
+        "SELECT * FROM item WHERE id = ? AND profile_id = ?", (item_id, pid())
     ).fetchone()
     if item is None:
         abort(404)
@@ -55,35 +55,42 @@ def _clip(field, limit):
 @bp.route("/")
 def closet():
     current = request.args.get("c")
-    if current not in CATEGORY_KEYS:
+    if current not in CATEGORY_KEYS and current != "dirty":
         current = None
     db = get_db()
     counts = {
         row["category"]: row["n"]
         for row in db.execute(
             "SELECT category, COUNT(*) AS n FROM item WHERE profile_id = ? GROUP BY category",
-            (PROFILE_ID,),
+            (pid(),),
         )
     }
     sql = "SELECT * FROM item WHERE profile_id = ?"
-    args = [PROFILE_ID]
-    if current:
+    args = [pid()]
+    if current == "dirty":
+        sql += " AND laundry = 'dirty'"
+    elif current:
         sql += " AND category = ?"
         args.append(current)
     items = db.execute(sql + " ORDER BY id DESC", args).fetchall()
+    dirty = db.execute(
+        "SELECT COUNT(*) FROM item WHERE profile_id = ? AND laundry = 'dirty'", (pid(),)
+    ).fetchone()[0]
     unreviewed = db.execute(
-        "SELECT COUNT(*) FROM item WHERE profile_id = ? AND details_confirmed = 0", (PROFILE_ID,)
+        "SELECT COUNT(*) FROM item WHERE profile_id = ? AND details_confirmed = 0", (pid(),)
     ).fetchone()[0]
     return render_template(
         "closet.html",
         unreviewed=unreviewed,
+        dirty=dirty,
         items=items,
         categories=CATEGORIES,
         labels=CATEGORY_LABEL,
         current=current,
         counts=counts,
         total=sum(counts.values()),
-        upload_category=current or session.get("last_category", "top"),
+        upload_category=(current if current in CATEGORY_KEYS else None)
+        or session.get("last_category", "top"),
         max_files=MAX_FILES,
     )
 
@@ -114,7 +121,7 @@ def upload():
         db.execute(
             "INSERT INTO item (profile_id, category, image_id, width, height, "
             "wear_base, wear_mid, wear_outer) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (PROFILE_ID, category, image_id, width, height,
+            (pid(), category, image_id, width, height,
              int("base" in layers), int("mid" in layers), int("outer" in layers)),
         )
         db.commit()
@@ -163,7 +170,7 @@ def _int_choice(field, valid):
 
 def next_unreviewed(after_id=None):
     sql = "SELECT id FROM item WHERE profile_id = ? AND details_confirmed = 0"
-    args = [PROFILE_ID]
+    args = [pid()]
     if after_id is not None:
         sql += " AND id != ?"
         args.append(after_id)
@@ -246,6 +253,17 @@ def palette_css():
     return resp
 
 
+@bp.route("/items/<int:item_id>/laundry", methods=["POST"])
+def toggle_laundry(item_id):
+    item = _get_item(item_id)
+    new = "clean" if item["laundry"] == "dirty" else "dirty"
+    db = get_db()
+    db.execute("UPDATE item SET laundry = ? WHERE id = ?", (new, item_id))
+    db.commit()
+    flash("Back in the closet." if new == "clean" else "In the laundry: it won't be suggested until it's clean.")
+    return redirect(url_for("items.edit", item_id=item_id))
+
+
 @bp.route("/items/<int:item_id>/retry", methods=["POST"])
 def retry(item_id):
     item = _get_item(item_id)
@@ -284,7 +302,7 @@ def status():
         return jsonify(items=[])
     marks = ",".join("?" * len(ids))
     rows = get_db().execute(
-        f"SELECT * FROM item WHERE profile_id = ? AND id IN ({marks})", [PROFILE_ID, *ids]
+        f"SELECT * FROM item WHERE profile_id = ? AND id IN ({marks})", [pid(), *ids]
     ).fetchall()
     return jsonify(items=[
         {"id": r["id"], "status": r["bg_status"], "thumb": image_url(r), "error": r["bg_error"]}

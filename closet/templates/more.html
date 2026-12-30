@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}More · Closet{% endblock %}
+{% block content %}
+<h2 class="page-title">More</h2>
+<nav class="more-list">
+  <a class="btn btn-secondary" href="{{ url_for('outfits.saved') }}">Saved outfits</a>
+  <a class="btn btn-secondary" href="{{ url_for('feedback.never_list') }}">Never-pair list</a>
+  <a class="btn btn-secondary" href="{{ url_for('body.me') }}">My photo</a>
+  <a class="btn btn-secondary" href="{{ url_for('profiles.choose') }}">Profiles and style notes</a>
+  <a class="btn btn-secondary" href="{{ url_for('backup.index') }}">Backup</a>
+  <form method="post" action="{{ url_for('auth.logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-danger-outline">Log out</button>
+  </form>
+</nav>
+{% endblock %}

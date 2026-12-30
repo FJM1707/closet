@@ -59,8 +59,10 @@ def draft(auth):
         return s.get("draft")
 
 
-def resolved(app, d):
-    with app.app_context():
+def resolved(app, d, profile_id=1):
+    with app.test_request_context():
+        from flask import session
+        session["profile_id"] = profile_id
         by_id = {p["id"]: p for p in O.load_items()}
     return [O.resolve(e, by_id)[0] for e in d["outfits"]]
 

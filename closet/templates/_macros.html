@@ -1,0 +1,36 @@
+{% macro look(img, img_off) -%}
+<div class="looks">
+  <figure><img src="{{ img }}" alt="The outfit"><figcaption>{% if img_off %}With outer layer{% else %}The look{% endif %}</figcaption></figure>
+  {% if img_off %}<figure><img src="{{ img_off }}" alt="The outfit without the outer layer"><figcaption>Outer layer off</figcaption></figure>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro thumbs(ids, rating, next) -%}
+<div class="thumbs" role="group" aria-label="Rate this outfit">
+  <form method="post" action="{{ url_for('feedback.rate') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="ids" value="{{ ids }}"><input type="hidden" name="next" value="{{ next }}">
+    <input type="hidden" name="value" value="{{ '0' if rating == 1 else '1' }}">
+    <button class="btn btn-small thumb {{ 'btn-on' if rating == 1 }}" aria-pressed="{{ 'true' if rating == 1 else 'false' }}" title="Thumbs up">👍 <span>Like</span></button>
+  </form>
+  <form method="post" action="{{ url_for('feedback.rate') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="ids" value="{{ ids }}"><input type="hidden" name="next" value="{{ next }}">
+    <input type="hidden" name="value" value="{{ '0' if rating == -1 else '-1' }}">
+    <button class="btn btn-small thumb {{ 'btn-off' if rating == -1 }}" aria-pressed="{{ 'true' if rating == -1 else 'false' }}" title="Thumbs down">👎 <span>Not for me</span></button>
+  </form>
+  <a class="btn btn-small" href="{{ url_for('feedback.never_new', ids=ids, next=next) }}">Never pair…</a>
+</div>
+{%- endmacro %}
+
+{% macro slot_fields(o, R) -%}
+{% for slot in R.SLOTS %}{% if o[slot] %}<input type="hidden" name="{{ slot }}" value="{{ o[slot].id }}">{% endif %}{% endfor %}
+{%- endmacro %}
+
+{% macro piece_row(o, R, image_url) -%}
+<ul class="piece-strip">
+  {% for slot in R.SLOTS %}{% set p = o[slot] %}{% if p %}
+  <li><img src="{{ image_url(p) }}" alt=""><span><small>{{ R.SLOT_LABEL[slot] }}</small>{{ p.type or p.name or p.category|capitalize }}{% if p.laundry == 'dirty' %} <em class="dirty-tag">in laundry</em>{% endif %}</span></li>
+  {% endif %}{% endfor %}
+</ul>
+{%- endmacro %}

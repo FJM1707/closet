@@ -3,7 +3,7 @@
 {% block content %}
 <section class="card">
   <h2>Back up</h2>
-  <p class="muted">Saves every item and photo into one file on the server. Download it to keep a copy on the iPad (it goes to the Files app). The newest {{ keep }} backups are kept on the server.</p>
+  <p class="muted">Saves every profile's items, photos and outfits into one file on the server. Download it to keep a copy on the iPad (it goes to the Files app). The newest {{ keep }} backups are kept on the server.</p>
   <form method="post" action="{{ url_for('backup.create') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn btn-primary">Create backup</button>
@@ -17,7 +17,7 @@
     {% for b in backups %}
     <li>
       <div>
-        <strong>{{ b.when }}</strong>{% if b.pre_restore %} <span class="tag">before restore</span>{% endif %}<br>
+        <strong>{{ b.when }}</strong>{% if b.pre_restore %} <span class="tag">before restore</span>{% endif %}{% if b.pre_delete %} <span class="tag">before profile delete</span>{% endif %}<br>
         <span class="muted">{{ b.items }} items · {{ b.size }}</span>
       </div>
       <div class="row-actions">

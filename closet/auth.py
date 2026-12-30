@@ -38,7 +38,7 @@ def _recent_failures(ip):
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if session.get("authed"):
-        return redirect(url_for("items.closet"))
+        return redirect(url_for("today.index"))
 
     ip = request.remote_addr or "unknown"
     count, first = _recent_failures(ip)
@@ -55,7 +55,9 @@ def login():
             session.clear()
             session["authed"] = True
             session.permanent = True
-            return redirect(url_for("items.closet"))
+            if db.execute("SELECT COUNT(*) FROM profile").fetchone()[0] > 1:
+                return redirect(url_for("profiles.choose"))
+            return redirect(url_for("today.index"))
 
         db = get_db()
         db.execute(

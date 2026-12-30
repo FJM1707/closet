@@ -3,11 +3,12 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
-from flask import Flask, flash, redirect, request, url_for
+from flask import Flask, flash, redirect, render_template, request, url_for
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from . import auth, backup, body, db, images, items, outfits
+from . import (auth, backup, body, db, feedback, images, items, laundry, outfits, planner,
+               profiles, today)
 
 csrf = CSRFProtect()
 
@@ -65,8 +66,18 @@ def create_app(test_config=None):
     app.register_blueprint(backup.bp)
     app.register_blueprint(body.bp)
     app.register_blueprint(outfits.bp)
+    app.register_blueprint(profiles.bp)
+    app.register_blueprint(today.bp)
+    app.register_blueprint(laundry.bp)
+    app.register_blueprint(feedback.bp)
+    app.register_blueprint(planner.bp)
+    app.context_processor(profiles.nav_context)
     app.before_request(auth.require_login)
     app.jinja_env.globals["image_url"] = items.image_url
+
+    @app.route("/more")
+    def more():
+        return render_template("more.html")
 
     @app.errorhandler(RequestEntityTooLarge)
     def too_large(_e):

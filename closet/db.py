@@ -113,6 +113,48 @@ MIGRATIONS = [
     CREATE INDEX wear_log_item ON wear_log (item_id, worn_on);
     CREATE INDEX wear_log_event ON wear_log (event_id);
     """,
+    # 5: style notes per profile (the existing closet stays profile 1)
+    """
+    ALTER TABLE profile ADD COLUMN favorite_colors TEXT NOT NULL DEFAULT '';
+    ALTER TABLE profile ADD COLUMN avoid_colors TEXT NOT NULL DEFAULT '';
+    ALTER TABLE profile ADD COLUMN preferred_formality INTEGER NOT NULL DEFAULT 0;
+    CREATE INDEX outfit_profile ON outfit (profile_id);
+    CREATE INDEX wear_log_profile ON wear_log (profile_id, worn_on);
+    """,
+    # 6: laundry, ratings, never-pair list, calendar plans, the day's weather
+    """
+    ALTER TABLE item ADD COLUMN laundry TEXT NOT NULL DEFAULT 'clean'
+        CHECK (laundry IN ('clean', 'dirty'));
+    -- thumbs up/down for a combination of pieces (items_key = sorted ids)
+    CREATE TABLE rating (
+        id         INTEGER PRIMARY KEY,
+        profile_id INTEGER NOT NULL REFERENCES profile (id),
+        items_key  TEXT NOT NULL,
+        value      INTEGER NOT NULL CHECK (value IN (-1, 1)),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (profile_id, items_key)
+    );
+    CREATE TABLE never_pair (
+        profile_id INTEGER NOT NULL REFERENCES profile (id),
+        item_a     INTEGER NOT NULL REFERENCES item (id) ON DELETE CASCADE,
+        item_b     INTEGER NOT NULL REFERENCES item (id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (profile_id, item_a, item_b),
+        CHECK (item_a < item_b)
+    );
+    CREATE TABLE plan (
+        profile_id INTEGER NOT NULL REFERENCES profile (id),
+        day        TEXT NOT NULL,
+        outfit_id  INTEGER NOT NULL REFERENCES outfit (id) ON DELETE CASCADE,
+        PRIMARY KEY (profile_id, day)
+    );
+    -- weather is the same for the whole household, tapped once a day
+    CREATE TABLE day_weather (
+        day     TEXT PRIMARY KEY,
+        weather TEXT NOT NULL,
+        rain    INTEGER NOT NULL DEFAULT 0
+    );
+    """,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Laundry · Closet{% endblock %}
+{% block content %}
+<form class="card confirm wide" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  <h2>Enjoy the outfit! Which pieces go to the laundry?</h2>
+  <p class="muted">Ticked pieces won't be suggested until you mark them clean.</p>
+  <div class="choices wash">
+    {% for slot, p in pieces %}
+    <label class="choice wash-choice">
+      <input type="checkbox" name="item" value="{{ p.id }}" {{ 'checked' if slot in default or p.laundry == 'dirty' }}>
+      <span><img src="{{ image_url(p) }}" alt=""><small>{{ R.SLOT_LABEL[slot] }}</small>{{ p.type or p.name or p.category|capitalize }}</span>
+    </label>
+    {% endfor %}
+  </div>
+  <button class="btn btn-primary">Done</button>
+</form>
+{% endblock %}

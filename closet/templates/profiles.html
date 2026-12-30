@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Profiles · Closet{% endblock %}
+{% block content %}
+<h2 class="page-title">Who's getting dressed?</h2>
+<ul class="profile-grid">
+  {% for p in profiles %}
+  <li class="card profile-card {{ 'current' if p.id == current_id }}">
+    <form method="post" action="{{ url_for('profiles.use', profile_id=p.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="profile-pick">
+        <span class="avatar">{{ p.name[:1]|upper }}</span>
+        <strong>{{ p.name }}</strong>
+        <span class="muted">{{ p.items }} item{{ 's' if p.items != 1 }}{{ ' · current' if p.id == current_id }}</span>
+      </button>
+    </form>
+    <div class="row-actions">
+      <a class="btn btn-small" href="{{ url_for('profiles.edit', profile_id=p.id) }}">Style notes</a>
+      {% if profiles|length > 1 %}<a class="btn btn-small btn-danger-outline" href="{{ url_for('profiles.delete', profile_id=p.id) }}">Delete</a>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% if can_add %}<a class="btn btn-primary add-profile" href="{{ url_for('profiles.new') }}">Add a person</a>{% endif %}
+{% endblock %}

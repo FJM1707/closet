@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_macros.html" import look, thumbs, slot_fields, piece_row %}
+{% block title %}Today · Closet{% endblock %}
+{% block content %}
+<h2 class="page-title">{{ today.strftime('%A, %B %-d') }}</h2>
+
+<section class="card">
+  <form method="post" action="{{ url_for('today.set_weather') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="rain" value="{{ '1' if weather and weather.rain else '0' }}">
+    <p class="legend">{{ "Today's weather" if weather else "Tap today's weather" }}</p>
+    <div class="tap-row">
+      {% for key, label, hint in R.WEATHER %}
+      <button class="tap {{ 'on' if weather and weather.weather == key }}" name="weather" value="{{ key }}">{{ label }}<small>{{ hint }}</small></button>
+      {% endfor %}
+    </div>
+  </form>
+  {% if weather %}
+  <form method="post" action="{{ url_for('today.set_weather') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="weather" value="{{ weather.weather }}">
+    <div class="tap-row two">
+      <button class="tap {{ 'on' if not weather.rain }}" name="rain" value="0">Dry</button>
+      <button class="tap {{ 'on' if weather.rain }}" name="rain" value="1">Rain</button>
+    </div>
+  </form>
+  {% endif %}
+  <form method="post" action="{{ url_for('today.set_occasion') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p class="legend">Occasion</p>
+    <div class="tap-row">
+      {% for key, label, _ in R.OCCASIONS %}
+      <button class="tap {{ 'on' if s.occasion == key }}" name="occasion" value="{{ key }}">{{ label }}</button>
+      {% endfor %}
+    </div>
+  </form>
+</section>
+
+{% if worn_today %}
+<p class="flash">You've marked {{ worn_today|length }} outfit{{ 's' if worn_today|length != 1 }} as worn today. <a href="{{ url_for('planner.day', day=today.isoformat()) }}">See it in the calendar</a>.</p>
+{% endif %}
+
+{% for note in notes %}<p class="flash note">{{ note }}</p>{% endfor %}
+
+{% if card %}
+<article class="card outfit today-card">
+  {% if planned %}<p class="tag planned-tag">Planned for today</p>{% endif %}
+  {{ look(card.img, card.img_off) }}
+  {% if card.reason %}<p class="reason">{{ card.reason }}</p>{% endif %}
+  {% if card.dirty %}<p class="flash note">In the laundry: {{ card.dirty|map(attribute='type')|join(', ') or 'a piece' }}.</p>{% endif %}
+  {{ piece_row(card.o, R, image_url) }}
+  <div class="outfit-actions">
+    <form method="post" action="{{ url_for('today.wear') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {{ slot_fields(card.o, R) }}
+      <button class="btn btn-primary">Wear it</button>
+    </form>
+    <form method="post" action="{{ url_for('today.another') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="ids" value="{{ card.ids }}">
+      {% if planned %}<input type="hidden" name="planned" value="1">{% endif %}
+      <button class="btn btn-secondary">Show another</button>
+    </form>
+  </div>
+  {{ thumbs(card.ids, card.rating, url_for('today.index')) }}
+  <a class="btn btn-secondary" href="{{ url_for('body.dress', ids=card.ids) }}">Try on</a>
+</article>
+{% elif not weather %}
+<p class="empty">Tap the weather to get today's outfit.</p>
+{% endif %}
+{% endblock %}

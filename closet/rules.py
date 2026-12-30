@@ -8,7 +8,9 @@ Hard rules (an outfit that breaks one is never suggested) are in
 `score()`. The short reason shown with each outfit comes from `explain()`.
 Tune the constants below to change how outfits are chosen.
 """
+from collections import Counter
 from datetime import date, timedelta
+from itertools import combinations
 
 from .attributes import COLOR_LABEL, PATTERNS, TYPE_DEFAULTS
 
@@ -71,6 +73,23 @@ MAX_BOLD_PATTERNS = 1  # never two bold patterns in one outfit
 SKIP_OUTFIT_WORN_DAYS = 7  # an outfit worn in the last 7 days is not suggested
 RECENT_ITEM_DAYS = 3  # pieces worn this recently are less likely to come up
 
+# ------------------------------------------------- personal style notes
+# Each profile can list favorite colors, colors to avoid and how formally
+# they usually dress. They arrive in ctx["style"].
+FAVORITE_COLOR_BONUS = 0.6  # per piece in a favorite color (counted up to 2)
+PREFERRED_FORMALITY_PULL = 0.5  # how far the preference moves the occasion's target
+
+# ------------------------------------------------- laundry, never-pair, ratings
+# Dirty pieces are never suggested. Pairs on a person's never-pair list never
+# appear together. Thumbs down on an outfit means that exact outfit is not
+# suggested again. Ratings also teach preferences (see learn()):
+RATED_PAIR_WEIGHT = 0.4         # per net thumb on outfits that had both pieces
+RATED_PAIR_CAP = 1.2
+RATED_COLOR_PAIR_WEIGHT = 0.25  # per net thumb on outfits with both colors
+RATED_COLOR_PAIR_CAP = 0.75
+RATED_ITEM_WEIGHT = 0.15        # per net thumb on outfits with the piece
+RATED_ITEM_CAP = 0.45
+
 SLOTS = ("base", "bottom", "mid", "outer", "shoes")
 SLOT_LABEL = {"base": "Base", "bottom": "Bottom", "mid": "Middle", "outer": "Outer",
               "shoes": "Shoes"}
@@ -95,6 +114,25 @@ def pattern(p):
     return p["pattern"] or "solid"
 
 
+def style(ctx):
+    st = ctx.get("style") or {}
+    return {"favorite": set(st.get("favorite") or ()), "avoid": set(st.get("avoid") or ()),
+            "formality": st.get("formality") or 0}
+
+
+def scoring_target(ctx):
+    """The occasion's formality, nudged toward how this person usually dresses.
+
+    Only used for preferences: the hard formality limits stay with the occasion.
+    """
+    target = OCCASION_TARGET[ctx["occasion"]]
+    pref = style(ctx)["formality"]
+    if not pref:
+        return target
+    nudged = target + (pref - target) * PREFERRED_FORMALITY_PULL
+    return max(target - FORMALITY_TOLERANCE, min(target + FORMALITY_TOLERANCE, nudged))
+
+
 def plan(ctx):
     pl = dict(LAYER_PLAN[ctx["weather"]])
     if ctx.get("rain") and pl["outer"] == "no":
@@ -110,6 +148,10 @@ def pieces(outfit):
 
 def slot_problem(p, slot, ctx):
     """Why a piece can't fill a slot for this occasion/weather, or None."""
+    if p.get("laundry") == "dirty":
+        return "dirty"
+    if color(p) and color(p) in style(ctx)["avoid"]:
+        return "avoided_color"
     target = OCCASION_TARGET[ctx["occasion"]]
     tolerance = OUTER_FORMALITY_TOLERANCE if slot == "outer" else FORMALITY_TOLERANCE
     if abs(formality(p) - target) > tolerance:
@@ -148,8 +190,14 @@ def violations(outfit, ctx, partial=False):
     if any(warmth(inner) > warmth(outer) for i, inner in enumerate(layers)
            for outer in layers[i + 1:]):
         out.append("heavy_under_light")
+    never = ctx.get("never_pair") or ()
+    if never and any(frozenset((a["id"], b["id"])) in never for a, b in combinations(ps, 2)):
+        out.append("never_pair")
     if partial:
         return out
+    learned = ctx.get("learned") or {}
+    if frozenset(p["id"] for p in ps) in learned.get("disliked", ()):
+        out.append("disliked")
     pl = plan(ctx)
     for slot in ("mid", "outer"):
         if pl[slot] == "yes" and outfit.get(slot) is None:
@@ -171,6 +219,49 @@ def worn_recently(outfit, worn_sets, today=None):
     return any(d > cutoff and s == ids for d, s in worn_sets)
 
 
+# ----------------------------------------------------------- from ratings
+
+def learn(ratings, by_id):
+    """Turn thumbs up/down into preferences.
+
+    ratings: [(frozenset of item ids, +1 or -1)]; by_id: {id: item}.
+    """
+    pair, color_pair, item = Counter(), Counter(), Counter()
+    disliked, liked = set(), set()
+    for ids, value in ratings:
+        (disliked if value < 0 else liked).add(frozenset(ids))
+        ps = [by_id[i] for i in ids if i in by_id]
+        for a, b in combinations(ps, 2):
+            pair[frozenset((a["id"], b["id"]))] += value
+            ca, cb = color(a), color(b)
+            if ca and cb and ca != cb:
+                color_pair[frozenset((ca, cb))] += value
+        for p in ps:
+            item[p["id"]] += value
+    return {"pair": pair, "color_pair": color_pair, "item": item,
+            "disliked": disliked, "liked": liked}
+
+
+def _capped(n, weight, cap):
+    return max(-cap, min(cap, n * weight))
+
+
+def rating_score(ps, learned):
+    if not learned:
+        return 0.0
+    s = 0.0
+    for a, b in combinations(ps, 2):
+        s += _capped(learned["pair"].get(frozenset((a["id"], b["id"])), 0),
+                     RATED_PAIR_WEIGHT, RATED_PAIR_CAP)
+        ca, cb = color(a), color(b)
+        if ca and cb and ca != cb:
+            s += _capped(learned["color_pair"].get(frozenset((ca, cb)), 0),
+                         RATED_COLOR_PAIR_WEIGHT, RATED_COLOR_PAIR_CAP)
+    for p in ps:
+        s += _capped(learned["item"].get(p["id"], 0), RATED_ITEM_WEIGHT, RATED_ITEM_CAP)
+    return s
+
+
 # -------------------------------------------------------------- soft rules
 
 def color_score(ps):
@@ -188,8 +279,10 @@ def score(outfit, ctx, last_worn=None, today=None):
     """Higher is better. last_worn: {item_id: date}."""
     today = today or date.today()
     ps = pieces(outfit)
-    target = OCCASION_TARGET[ctx["occasion"]]
+    target = scoring_target(ctx)
     s = -0.6 * sum(abs(formality(p) - target) for p in ps)
+    favs = style(ctx)["favorite"]
+    s += FAVORITE_COLOR_BONUS * min(2, sum(1 for p in ps if color(p) in favs))
 
     lo, hi = plan(ctx)["total"]
     total = sum(warmth(p) for p in ps if outfit.get("shoes") is not p)
@@ -206,6 +299,8 @@ def score(outfit, ctx, last_worn=None, today=None):
     if plan(ctx)["mid"] == "optional" and plan(ctx)["outer"] == "optional":
         if outfit.get("mid") is not None or outfit.get("outer") is not None:
             s += 0.4  # in between weather: one extra layer is handy
+
+    s += rating_score(ps, ctx.get("learned"))
 
     if last_worn:
         recent = today - timedelta(days=RECENT_ITEM_DAYS)
@@ -234,6 +329,11 @@ def explain(outfit, ctx):
     else:
         parts.append(" and ".join(sorted({COLOR_LABEL[color(p)].lower() for p in accents}))
                      + " work together")
+    favs = style(ctx)["favorite"]
+    fav = [p for p in ps if color(p) in favs]
+    if fav:
+        parts.append(f"your favorite {COLOR_LABEL[color(fav[0])].lower()} "
+                     f"in the {(fav[0]['type'] or fav[0]['category']).lower()}")
     bold = [p for p in ps if pattern(p) in BOLD_PATTERNS]
     if bold:
         parts.append(f"one bold pattern ({_name(bold[0])})")
@@ -246,6 +346,10 @@ def explain(outfit, ctx):
     if ctx.get("rain") and outfit.get("outer") is not None \
             and outfit["outer"]["type"] in RAIN_OUTER_TYPES:
         parts.append("covered for rain")
+    learned = ctx.get("learned")
+    if learned and any(learned["pair"].get(frozenset((a["id"], b["id"])), 0) > 0
+                       for a, b in combinations(ps, 2)):
+        parts.insert(1, "pairs you gave a thumbs up")
     text = "; ".join(parts[:4])
     return text[0].upper() + text[1:] + "."
 
@@ -267,6 +371,8 @@ VIOLATION_TEXT = {
     "formality_spread": "the pieces that fit are too far apart in formality",
     "wrong_warmth": "the pieces that fit add up too warm or too cool for the weather",
     "worn": "everything that fits was worn in the last 7 days",
+    "never_pair": "the pieces that fit include pairs on your never-pair list",
+    "disliked": "the outfits that fit all got a thumbs down",
 }
 
 
@@ -284,6 +390,10 @@ def missing_message(slot, ctx, reasons):
         return f"Add lighter {need} for {w} weather."
     if top == "outer_not_warm":
         return f"Add a warm outer layer (warmth 4+) for {occ} outfits in {w} weather."
+    if top == "dirty":
+        return f"Your {need} that would fit are in the laundry."
+    if top == "avoided_color":
+        return f"Add {need} in colors you like: the ones that fit are in colors you avoid."
     if top in ("rain_shoes", "cold_shoes"):
         return f"Add closed shoes for {w}{' and rainy' if ctx.get('rain') else ''} weather."
     return f"Add more {need}."

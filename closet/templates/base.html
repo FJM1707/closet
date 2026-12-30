@@ -10,18 +10,17 @@
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <header class="topbar">
-    <a class="brand" href="{{ url_for('items.closet') }}">Closet</a>
+    <a class="brand" href="{{ url_for('today.index') }}">Closet</a>
     {% if session.authed %}
     <nav>
+      {% if current_profile %}<a class="navlink profile-chip" href="{{ url_for('profiles.choose') }}" title="Switch profile">{{ current_profile.name }}{% if profile_total > 1 %} ▾{% endif %}</a>{% endif %}
+      <a class="navlink" href="{{ url_for('today.index') }}">Today</a>
       <a class="navlink" href="{{ url_for('items.closet') }}">Items</a>
       <a class="navlink" href="{{ url_for('outfits.index') }}">Outfits</a>
+      <a class="navlink" href="{{ url_for('planner.month') }}">Calendar</a>
       <a class="navlink" href="{{ url_for('body.dress') }}">Dress up</a>
-      <a class="navlink" href="{{ url_for('body.me') }}">My photo</a>
-      <a class="navlink" href="{{ url_for('backup.index') }}">Backup</a>
-      <form method="post" action="{{ url_for('auth.logout') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="navlink">Log out</button>
-      </form>
+      <a class="navlink" href="{{ url_for('laundry.index') }}">Laundry</a>
+      <a class="navlink" href="{{ url_for('more') }}">More</a>
     </nav>
     {% endif %}
   </header>

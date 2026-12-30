@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Never pair · Closet{% endblock %}
+{% block content %}
+<form class="card" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ next }}"><input type="hidden" name="ids" value="{{ ids }}">
+  <h2>Pick two pieces that should never go together</h2>
+  <div class="choices wash">
+    {% for p in items %}
+    <label class="choice wash-choice">
+      <input type="checkbox" name="item" value="{{ p.id }}">
+      <span><img src="{{ image_url(p) }}" alt=""><small>{{ labels[p.category] }}</small>{{ p.type or p.name or labels[p.category] }}</span>
+    </label>
+    {% endfor %}
+  </div>
+  <button class="btn btn-primary">Never pair these</button>
+  <a class="btn btn-secondary" href="{{ next }}">Cancel</a>
+</form>
+{% endblock %}

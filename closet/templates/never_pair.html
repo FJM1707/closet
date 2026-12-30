@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Never pair · Closet{% endblock %}
+{% block content %}
+<h2 class="page-title">Never pair</h2>
+<p class="muted">These pieces are never put in the same outfit.</p>
+<a class="btn btn-primary add-profile" href="{{ url_for('feedback.never_new') }}">Add a pair</a>
+{% if pairs %}
+<ul class="pair-list">
+  {% for a, b in pairs %}
+  <li class="card pair">
+    <img src="{{ image_url(a) }}" alt=""><span class="x">✕</span><img src="{{ image_url(b) }}" alt="">
+    <span class="pair-names">{{ a.type or labels[a.category] }} and {{ b.type or labels[b.category] }}</span>
+    <form method="post" action="{{ url_for('feedback.never_remove') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="a" value="{{ a.id }}"><input type="hidden" name="b" value="{{ b.id }}">
+      <button class="btn btn-small">Remove</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">No pairs yet.</p>
+{% endif %}
+{% endblock %}

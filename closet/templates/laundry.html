@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Laundry · Closet{% endblock %}
+{% block content %}
+<h2 class="page-title">Laundry</h2>
+<p class="muted">Pieces here aren't suggested until they're clean again.</p>
+{% if items %}
+<form method="post" action="{{ url_for('laundry.clean') }}" class="stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="all" value="1">
+  <button class="btn btn-primary">Everything's washed</button>
+</form>
+<ul class="grid laundry-grid">
+  {% for item in items %}
+  <li class="tile">
+    <a class="tile-img" href="{{ url_for('items.edit', item_id=item.id) }}"><img src="{{ image_url(item) }}" alt="" loading="lazy"></a>
+    <div class="tile-name">{{ item.type or item.name or labels[item.category] }}</div>
+    <form method="post" action="{{ url_for('laundry.clean') }}" class="tile-actions">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="item" value="{{ item.id }}">
+      <button class="btn btn-small">Clean</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">Nothing in the laundry.</p>
+{% endif %}
+{% endblock %}

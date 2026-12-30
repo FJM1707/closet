@@ -26,6 +26,17 @@ iPad over home Wi-Fi. Runs on a Debian 13 laptop now, moves to a Raspberry Pi la
   `slot_problem()`, preferences in `score()`, reasons in `explain()`).
   `closet/outfits.py` only searches combinations and handles the screen.
   Don't scatter rule logic elsewhere.
+- Profiles (`closet/profiles.py`): every query is scoped with `pid()`; each
+  person has their own items, body photo, outfits, wear log, ratings,
+  never-pair list, plans and style notes (favorite/avoid colors, preferred
+  formality). Profiles share the one household password; they separate
+  closets, they are not a security boundary. Profile 1 is the original closet.
+- Daily use: `today.py` (one outfit for the tapped weather, household-wide in
+  `day_weather`), `laundry.py` (clean/dirty; dirty pieces are never suggested;
+  after "wear" the user picks what goes to the wash), `feedback.py` (thumbs
+  up/down per item set, never-pair list), `planner.py` (calendar of planned and
+  worn outfits). Ratings and never-pairs reach the rules through `full_ctx()`
+  in outfits.py; how they change scores is in rules.py (`learn()`).
 - Piece placement on the body (`FIT` in `closet/render.py`) is shared by the
   outfit previews and `board.js`; change it in one place only.
 - The body photo is personal: only served to a logged-in session, never cropped
@@ -108,7 +119,7 @@ the onnxruntime thread count (default 2).
 - Every new feature gets tests in `tests/`; restore/backup changes must keep
   the malicious-zip cases in `tests/test_backup.py` passing.
 
-## Phases (current: 2)
+## Phases (current: 7, after 3-6)
 
 0. Setup: git, venv, login, LAN-only access. (done)
 1. MVP (done): closet screen, item details with local detection, manual
@@ -116,6 +127,7 @@ the onnxruntime thread count (default 2).
 2. Dress-up board: body photo + points and the board are done. Remaining:
    saving board positions per outfit, remembered fit per item, swiping
    through items of one category.
-3. Profiles (profile_id on items/outfits from phase 1 on).
-4. Laundry status (the wear log already exists). 5. Outfit ratings. 6. Calendar. 7. Move to Raspberry Pi
+3. Profiles with style notes (done).
+4. Laundry status (done). 5. Outfit ratings and never-pair list (done).
+6. Calendar of planned/worn outfits and the Today screen (done). 7. Move to Raspberry Pi
    (gunicorn + systemd, data folder copied with rsync).

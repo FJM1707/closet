@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ profile.name if profile else 'New profile' }} · Closet{% endblock %}
+{% block content %}
+{% set fav = (form.getlist('favorite') if form else (profile.favorite_colors.split(',') if profile else [])) %}
+{% set avoid = (form.getlist('avoid') if form else (profile.avoid_colors.split(',') if profile else [])) %}
+{% set pref = ((form.get('formality')|int) if form else (profile.preferred_formality if profile else 0)) %}
+<a class="back" href="{{ url_for('profiles.choose') }}">← Profiles</a>
+<form class="card details" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>{{ 'Style notes for ' ~ profile.name if profile else 'Add a person' }}</h2>
+  <label for="name">Name</label>
+  <input id="name" name="name" maxlength="40" required value="{{ form.get('name') if form else (profile.name if profile else '') }}">
+
+  <fieldset class="choices colors">
+    <legend>Favorite colors <span class="muted">(outfits lean toward these)</span></legend>
+    {% for key, label, _ in A.COLORS %}
+    <label class="choice"><input type="checkbox" name="favorite" value="{{ key }}" {{ 'checked' if key in fav }}><span><i class="sw sw-{{ key }}"></i>{{ label }}</span></label>
+    {% endfor %}
+  </fieldset>
+
+  <fieldset class="choices colors">
+    <legend>Colors to avoid <span class="muted">(never suggested)</span></legend>
+    {% for key, label, _ in A.COLORS %}
+    <label class="choice avoid"><input type="checkbox" name="avoid" value="{{ key }}" {{ 'checked' if key in avoid }}><span><i class="sw sw-{{ key }}"></i>{{ label }}</span></label>
+    {% endfor %}
+  </fieldset>
+
+  <fieldset class="choices scale">
+    <legend>Usually dresses <span class="muted">(within each occasion)</span></legend>
+    <label class="choice"><input type="radio" name="formality" value="0" {{ 'checked' if not pref }}><span>No preference</span></label>
+    {% for n, label in A.FORMALITY %}
+    <label class="choice"><input type="radio" name="formality" value="{{ n }}" {{ 'checked' if pref == n }}><span>{{ label }}</span></label>
+    {% endfor %}
+  </fieldset>
+  <button class="btn btn-primary">{{ 'Save' if profile else 'Create profile' }}</button>
+</form>
+{% endblock %}

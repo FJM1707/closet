@@ -28,6 +28,7 @@
   {% for key, _, plural in categories %}
   <a class="chip {{ 'active' if current == key }}" href="{{ url_for('items.closet', c=key) }}">{{ plural }} <span>{{ counts.get(key, 0) }}</span></a>
   {% endfor %}
+  {% if dirty %}<a class="chip {{ 'active' if current == 'dirty' }}" href="{{ url_for('items.closet', c='dirty') }}">In laundry <span>{{ dirty }}</span></a>{% endif %}
 </nav>
 
 {% if items %}
@@ -38,6 +39,8 @@
       <img src="{{ image_url(item) }}" alt="{{ item.name or labels[item.category] }}" loading="lazy">
       {% if item.bg_status in ('pending', 'processing') %}
       <span class="badge">Removing background…</span>
+      {% elif item.laundry == 'dirty' %}
+      <span class="badge badge-muted">In laundry</span>
       {% elif not item.details_confirmed %}
       <span class="badge badge-muted">Needs details</span>
       {% elif item.bg_status == 'failed' %}

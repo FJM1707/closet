@@ -18,7 +18,8 @@ from flask import (
 from . import render as rendermod
 from . import rules as R
 from .db import get_db
-from .items import PROFILE_ID, image_url
+from .items import image_url
+from .profiles import pid, style_notes
 
 bp = Blueprint("outfits", __name__, url_prefix="/outfits")
 
@@ -39,7 +40,7 @@ SLOT_FILTERS = {
 # ------------------------------------------------------------------ data
 
 def load_items():
-    rows = get_db().execute("SELECT * FROM item WHERE profile_id = ?", (PROFILE_ID,)).fetchall()
+    rows = get_db().execute("SELECT * FROM item WHERE profile_id = ?", (pid(),)).fetchall()
     return [dict(r) for r in rows]
 
 
@@ -49,12 +50,12 @@ def wear_history(today=None):
     db = get_db()
     last = {r["item_id"]: date.fromisoformat(r["d"]) for r in db.execute(
         "SELECT item_id, MAX(worn_on) AS d FROM wear_log WHERE profile_id = ? GROUP BY item_id",
-        (PROFILE_ID,))}
+        (pid(),))}
     since = (today - timedelta(days=R.SKIP_OUTFIT_WORN_DAYS + 1)).isoformat()
     events = {}
     for r in db.execute(
             "SELECT event_id, worn_on, item_id FROM wear_log WHERE profile_id = ? AND worn_on > ?",
-            (PROFILE_ID, since)):
+            (pid(), since)):
         d, ids = events.setdefault(r["event_id"], (date.fromisoformat(r["worn_on"]), set()))
         ids.add(r["item_id"])
     return last, [(d, frozenset(ids)) for d, ids in events.values()]
@@ -76,7 +77,7 @@ class Builder:
         self.jitter = {p["id"]: rng.uniform(0, 0.6) for p in items}
         self.by_id = {p["id"]: p for p in items}
         self.rejects = Counter()
-        target = R.OCCASION_TARGET[ctx["occasion"]]
+        target = R.scoring_target(ctx)
         self.all, self.reasons = {}, {}
         for slot, eligible in SLOT_FILTERS.items():
             good, why = [], []
@@ -90,6 +91,8 @@ class Builder:
 
     def _piece_score(self, p, target):
         s = -0.6 * abs(R.formality(p) - target) + self.jitter[p["id"]]
+        if R.color(p) in R.style(self.ctx)["favorite"]:
+            s += R.FAVORITE_COLOR_BONUS
         lw = self.last_worn.get(p["id"])
         if lw and lw > self.today - timedelta(days=R.RECENT_ITEM_DAYS):
             s -= 0.8
@@ -244,10 +247,37 @@ def resolve(d, by_id):
     return o, missing
 
 
+def items_key(ids):
+    return ",".join(str(i) for i in sorted(ids))
+
+
+def feedback_ctx(items):
+    """Never-pair list and what the ratings taught, for the current person."""
+    db = get_db()
+    never = {frozenset((r["item_a"], r["item_b"])) for r in db.execute(
+        "SELECT item_a, item_b FROM never_pair WHERE profile_id = ?", (pid(),))}
+    ratings = [(frozenset(int(x) for x in r["items_key"].split(",") if x), r["value"])
+               for r in db.execute("SELECT items_key, value FROM rating WHERE profile_id = ?",
+                                   (pid(),))]
+    return {"never_pair": never, "learned": R.learn(ratings, {p["id"]: p for p in items})}
+
+
+def full_ctx(ctx, items=None):
+    """Occasion/weather plus the current person's style notes and feedback."""
+    items = load_items() if items is None else items
+    return {**ctx, "style": style_notes(), **feedback_ctx(items)}
+
+
+def rating_of(ids):
+    row = get_db().execute("SELECT value FROM rating WHERE profile_id = ? AND items_key = ?",
+                           (pid(), items_key(ids))).fetchone()
+    return row["value"] if row else 0
+
+
 def make_builder(ctx, seed, items=None):
     items = load_items() if items is None else items
     last, worn = wear_history()
-    return Builder(items, ctx, last, worn, seed)
+    return Builder(items, full_ctx(ctx, items), last, worn, seed)
 
 
 def regenerate(builder, d, avoid):
@@ -269,7 +299,7 @@ def ctx_from_form(form):
 
 def _draft():
     d = session.get("draft")
-    if not d:
+    if not d or d.get("profile_id") != pid():
         abort(400)
     return d
 
@@ -280,24 +310,46 @@ def _outfit_index(d, n):
     return d["outfits"][n]
 
 
+def save_outfit(o, ctx):
+    """Save an outfit (or find the same one already saved). Returns its id."""
+    db = get_db()
+    want = {s: o[s]["id"] for s in R.SLOTS if o.get(s) is not None}
+    for r in db.execute("SELECT id FROM outfit WHERE profile_id = ?", (pid(),)).fetchall():
+        have = {x["slot"]: x["item_id"] for x in db.execute(
+            "SELECT slot, item_id FROM outfit_item WHERE outfit_id = ?", (r["id"],))}
+        if have == want:
+            return r["id"]
+    cur = db.execute(
+        "INSERT INTO outfit (profile_id, occasion, weather, rain, reason) VALUES (?, ?, ?, ?, ?)",
+        (pid(), ctx["occasion"], ctx["weather"], int(ctx.get("rain", False)),
+         R.explain(o, full_ctx(ctx))),
+    )
+    oid = cur.lastrowid
+    for slot, item_id in want.items():
+        db.execute("INSERT INTO outfit_item (outfit_id, slot, item_id) VALUES (?, ?, ?)",
+                   (oid, slot, item_id))
+    db.commit()
+    return oid
+
+
+def saved_outfit(oid):
+    """{slot: item or None} for a saved outfit of the current person, or None."""
+    db = get_db()
+    if not db.execute("SELECT 1 FROM outfit WHERE id = ? AND profile_id = ?", (oid, pid())).fetchone():
+        return None
+    by_id = {p["id"]: p for p in load_items()}
+    o = {s: None for s in R.SLOTS}
+    for r in db.execute("SELECT slot, item_id FROM outfit_item WHERE outfit_id = ?", (oid,)):
+        o[r["slot"]] = by_id.get(r["item_id"])
+    return o
+
+
 def _save(d, entry, by_id):
     if entry["saved_id"]:
         return entry["saved_id"]
     o, _ = resolve(entry, by_id)
-    db = get_db()
-    cur = db.execute(
-        "INSERT INTO outfit (profile_id, occasion, weather, rain, reason) VALUES (?, ?, ?, ?, ?)",
-        (PROFILE_ID, d["ctx"]["occasion"], d["ctx"]["weather"], int(d["ctx"]["rain"]),
-         R.explain(o, d["ctx"])),
-    )
-    oid = cur.lastrowid
-    for slot, p in o.items():
-        if p is not None:
-            db.execute("INSERT INTO outfit_item (outfit_id, slot, item_id) VALUES (?, ?, ?)",
-                       (oid, slot, p["id"]))
-    db.commit()
-    entry["saved_id"] = oid
-    return oid
+    entry["saved_id"] = save_outfit(o, d["ctx"])
+    return entry["saved_id"]
 
 
 def mark_worn(outfit_id):
@@ -312,7 +364,7 @@ def mark_worn(outfit_id):
     for r in items:
         db.execute(
             "INSERT INTO wear_log (profile_id, event_id, outfit_id, item_id, worn_on) "
-            "VALUES (?, ?, ?, ?, ?)", (PROFILE_ID, event, outfit_id, r["item_id"], today))
+            "VALUES (?, ?, ?, ?, ?)", (pid(), event, outfit_id, r["item_id"], today))
     db.commit()
     return True
 
@@ -335,6 +387,8 @@ def preview_url(o, outer=True, body=None):
 @bp.route("/")
 def index():
     d = session.get("draft")
+    if d and d.get("profile_id") != pid():
+        d = None  # suggestions made for someone else
     cards = []
     dropped = 0
     body = _body_for_render()
@@ -346,13 +400,15 @@ def index():
                 dropped += 1
                 continue
             cards.append({
-                "n": n, "o": o, "entry": entry, "reason": R.explain(o, d["ctx"]),
+                "n": n, "o": o, "entry": entry, "reason": R.explain(o, full_ctx(d["ctx"])),
                 "img": preview_url(o, True, body),
                 "img_off": preview_url(o, False, body) if o.get("outer") else None,
                 "ids": ",".join(str(o[s]["id"]) for s in R.SLOTS if o.get(s)),
+                "rating": rating_of(ids_of(o)),
             })
+    plan_day = session.get("plan_day")
     return render_template(
-        "outfits.html", draft=d, cards=cards, R=R, image_url=image_url, dropped=dropped,
+        "outfits.html", plan_day=date.fromisoformat(plan_day) if plan_day else None, draft=d, cards=cards, R=R, image_url=image_url, dropped=dropped,
         ctx=(d or {}).get("ctx") or {"occasion": "casual", "weather": "mild", "rain": False},
     )
 
@@ -366,7 +422,8 @@ def suggest():
     seed = random.randrange(1 << 30)
     b = make_builder(ctx, seed)
     found = pick(b.search(), N_OUTFITS)
-    session["draft"] = {"ctx": ctx, "seed": seed, "outfits": [to_draft(o) for o in found],
+    session["draft"] = {"profile_id": pid(), "ctx": ctx, "seed": seed,
+                        "outfits": [to_draft(o) for o in found],
                         "notes": b.diagnose(found)}
     return redirect(url_for("outfits.index"))
 
@@ -480,8 +537,25 @@ def worn(n):
     mark_worn(oid)
     entry["worn"] = True
     session["draft"] = d
-    flash(f"Marked as worn today. It won't be suggested again for {R.SKIP_OUTFIT_WORN_DAYS} days.")
-    return redirect(url_for("outfits.index", _anchor=f"outfit-{n}"))
+    return redirect(url_for("laundry.after", outfit_id=oid,
+                            next=url_for("outfits.index", _anchor=f"outfit-{n}")))
+
+
+@bp.route("/<int:n>/plan", methods=["POST"])
+def plan_it(n):
+    d = _draft()
+    entry = _outfit_index(d, n)
+    day = session.get("plan_day")
+    if not day:
+        abort(400)
+    by_id = {p["id"]: p for p in load_items()}
+    oid = _save(d, entry, by_id)
+    session["draft"] = d
+    from .planner import set_plan
+    set_plan(date.fromisoformat(day), oid)
+    session.pop("plan_day", None)
+    flash("Planned.")
+    return redirect(url_for("planner.day", day=day))
 
 
 @bp.route("/saved")
@@ -491,7 +565,7 @@ def saved():
     rows = db.execute(
         "SELECT o.*, (SELECT MAX(worn_on) FROM wear_log w WHERE w.outfit_id = o.id) AS last_worn, "
         "(SELECT COUNT(DISTINCT event_id) FROM wear_log w WHERE w.outfit_id = o.id) AS times "
-        "FROM outfit o WHERE o.profile_id = ? ORDER BY o.id DESC", (PROFILE_ID,)).fetchall()
+        "FROM outfit o WHERE o.profile_id = ? ORDER BY o.id DESC", (pid(),)).fetchall()
     cards = []
     body = _body_for_render()
     for r in rows:
@@ -500,6 +574,7 @@ def saved():
             slots[it["slot"]] = by_id.get(it["item_id"])
         o = slots
         cards.append({"row": r, "o": o, "complete": o["base"] is not None and o["shoes"] is not None,
+                      "rating": rating_of(ids_of(o)) if o["base"] is not None else 0,
                       "img": preview_url(o, True, body) if o["base"] is not None else None,
                       "ids": ",".join(str(o[s]["id"]) for s in R.SLOTS if o.get(s))})
     return render_template("outfits_saved.html", cards=cards, R=R)
@@ -508,16 +583,18 @@ def saved():
 @bp.route("/saved/<int:oid>/worn", methods=["POST"])
 def saved_worn(oid):
     if not get_db().execute("SELECT 1 FROM outfit WHERE id = ? AND profile_id = ?",
-                            (oid, PROFILE_ID)).fetchone():
+                            (oid, pid())).fetchone():
         abort(404)
-    flash("Marked as worn today." if mark_worn(oid) else "Already marked as worn today.")
-    return redirect(url_for("outfits.saved"))
+    if not mark_worn(oid):
+        flash("Already marked as worn today.")
+        return redirect(url_for("outfits.saved"))
+    return redirect(url_for("laundry.after", outfit_id=oid, next=url_for("outfits.saved")))
 
 
 @bp.route("/saved/<int:oid>/delete", methods=["POST"])
 def saved_delete(oid):
     db = get_db()
-    db.execute("DELETE FROM outfit WHERE id = ? AND profile_id = ?", (oid, PROFILE_ID))
+    db.execute("DELETE FROM outfit WHERE id = ? AND profile_id = ?", (oid, pid()))
     db.commit()
     flash("Saved outfit deleted. Its wear history is kept.")
     return redirect(url_for("outfits.saved"))

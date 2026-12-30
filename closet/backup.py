@@ -20,7 +20,7 @@ bp = Blueprint("backup", __name__, url_prefix="/backup")
 
 FORMAT = 1
 KEEP = 10
-BACKUP_NAME_RE = re.compile(r"^closet-backup-\d{8}-\d{6}(-\d+)?(-pre-restore)?\.zip$")
+BACKUP_NAME_RE = re.compile(r"^closet-backup-\d{8}-\d{6}(-\d+)?(-pre-(restore|delete))?\.zip$")
 MEMBER_RE = re.compile(
     r"^(manifest\.json|closet\.db|media/(" + "|".join(MEDIA_SUBDIRS) + r")/[0-9a-f]{32}(_t)?\.(jpg|webp))$"
 )
@@ -244,6 +244,7 @@ def index():
             "size": _human(p.stat().st_size),
             "items": m.get("items", "?"),
             "pre_restore": p.name.endswith("-pre-restore.zip"),
+            "pre_delete": p.name.endswith("-pre-delete.zip"),
         })
     return render_template("backup.html", backups=backups, keep=KEEP)
 

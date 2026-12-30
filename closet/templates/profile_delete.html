@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Delete profile · Closet{% endblock %}
+{% block content %}
+<form class="card confirm" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>Delete {{ profile.name }}?</h2>
+  <p>This removes {{ counts['items'] }} item{{ 's' if counts['items'] != 1 }}, their photos, {{ counts['outfits'] }} saved outfit{{ 's' if counts['outfits'] != 1 }}, the body photo and the wear history for this person.</p>
+  <p class="muted">A backup is made automatically first, so this can be undone from the Backup page.</p>
+  <label class="toggle"><input type="checkbox" name="confirm" value="yes" required><span>Delete {{ profile.name }} and their closet</span></label>
+  <button class="btn btn-danger">Delete profile</button>
+  <a class="btn btn-secondary" href="{{ url_for('profiles.choose') }}">Cancel</a>
+</form>
+{% endblock %}

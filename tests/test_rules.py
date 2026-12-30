@@ -123,3 +123,44 @@ def test_missing_messages():
     assert "none in the closet" in R.missing_message("shoes", ctx, [])
     assert "too dressy or too casual" in R.missing_message("shoes", ctx, ["formality"])
     assert "warm outer layer" in R.missing_message("outer", ctx, ["outer_not_warm"])
+
+
+def test_style_notes_in_rules():
+    ctx = {**CASUAL_MILD, "style": {"favorite": ["olive"], "avoid": ["red"], "formality": 4}}
+    assert R.slot_problem(P("top", color="red"), "base", ctx) == "avoided_color"
+    assert R.slot_problem(P("top", color="olive"), "base", ctx) is None
+    # preference nudges the scoring target but never past the occasion's limits
+    assert R.scoring_target(ctx) == 3
+    assert R.scoring_target({**CASUAL_MILD, "style": {"formality": 1}}) == 1.5
+    assert R.scoring_target(CASUAL_MILD) == 2
+    plain = outfit(base=P("top", "T-shirt", "white"), bottom=P("bottom", "Jeans", "denim", warmth=3),
+                   shoes=P("shoes", "Sneakers", "white"))
+    fav = outfit(base=P("top", "T-shirt", "olive"), bottom=P("bottom", "Jeans", "denim", warmth=3),
+                 shoes=P("shoes", "Sneakers", "white"))
+    no_style = dict(CASUAL_MILD)
+    assert R.score(fav, ctx) - R.score(plain, ctx) > R.score(fav, no_style) - R.score(plain, no_style)
+    assert "your favorite olive in the t-shirt" in R.explain(fav, ctx)
+
+
+def test_laundry_never_pair_and_ratings_rules():
+    tee = P("top", "T-shirt", "white")
+    jeans = P("bottom", "Jeans", "denim", warmth=3)
+    shoes = P("shoes", "Sneakers", "white")
+    o = outfit(base=tee, bottom=jeans, shoes=shoes)
+    assert R.slot_problem({**tee, "laundry": "dirty"}, "base", CASUAL_MILD) == "dirty"
+    never = {**CASUAL_MILD, "never_pair": {frozenset((tee["id"], jeans["id"]))}}
+    assert "never_pair" in R.violations(o, never)
+    assert "never_pair" in R.violations({"base": tee, "bottom": jeans}, never, partial=True)
+
+    by_id = {p["id"]: p for p in (tee, jeans, shoes)}
+    ids = frozenset(by_id)
+    down = R.learn([(ids, -1)], by_id)
+    assert "disliked" in R.violations(o, {**CASUAL_MILD, "learned": down})
+    up = R.learn([(ids, 1)], by_id)
+    assert R.score(o, {**CASUAL_MILD, "learned": up}) > R.score(o, CASUAL_MILD)
+    # a liked pair helps other outfits with that pair, within the cap
+    other = outfit(base=tee, bottom=jeans, shoes=P("shoes", "Loafers", "brown"))
+    lots = R.learn([(ids, 1)] * 20, by_id)
+    gain = R.score(other, {**CASUAL_MILD, "learned": lots}) - R.score(other, CASUAL_MILD)
+    assert 0 < gain <= R.RATED_PAIR_CAP + R.RATED_COLOR_PAIR_CAP + 2 * R.RATED_ITEM_CAP
+    assert "pairs you gave a thumbs up" in R.explain(other, {**CASUAL_MILD, "learned": up})

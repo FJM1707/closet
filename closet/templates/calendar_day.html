@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_macros.html" import look, piece_row %}
+{% block title %}{{ day.strftime('%b %-d') }} · Closet{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('planner.month', m=day.strftime('%Y-%m')) }}">← {{ day.strftime('%B') }}</a>
+<h2 class="page-title">{{ day.strftime('%A, %B %-d, %Y') }}</h2>
+
+{% if worn %}
+<section class="card">
+  <h2>Worn</h2>
+  {% for w in worn %}
+    {% if w.img %}<div class="looks small"><figure><img src="{{ w.img }}" alt="Worn outfit"></figure></div>{% endif %}
+    <ul class="piece-strip">{% for p in w["items"] %}<li><img src="{{ image_url(p) }}" alt=""><span>{{ p.type or p.name or p.category|capitalize }}</span></li>{% endfor %}</ul>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Planned</h2>
+  {% if planned %}
+    {{ look(planned_img, None) }}
+    {{ piece_row(planned, R, image_url) }}
+    <form method="post" action="{{ url_for('planner.unplan', day=day.isoformat()) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-danger-outline">Remove plan</button>
+    </form>
+    {% if day == today %}<a class="btn btn-primary" href="{{ url_for('today.index') }}">Open Today</a>{% endif %}
+  {% else %}
+    <p class="muted">Nothing planned.</p>
+  {% endif %}
+  {% if day >= today %}
+  <form method="post" action="{{ url_for('planner.suggest_for', day=day.isoformat()) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-secondary">Get suggestions for this day</button>
+  </form>
+  {% endif %}
+</section>
+
+{% if day >= today and saved %}
+<section class="card">
+  <h2>Or plan a saved outfit</h2>
+  <ul class="saved-pick">
+    {% for c in saved %}
+    <li>
+      <img src="{{ c.img }}" alt="">
+      <form method="post" action="{{ url_for('planner.plan', day=day.isoformat()) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="outfit_id" value="{{ c.row.id }}">
+        <button class="btn btn-small {{ 'btn-on' if c.row.id == planned_id }}">{{ 'Planned' if c.row.id == planned_id else 'Plan this' }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

@@ -7,7 +7,8 @@ from flask import (
 
 from . import images
 from .db import get_db
-from .items import CATEGORIES, PROFILE_ID, image_url
+from .items import CATEGORIES, image_url
+from .profiles import pid
 from .render import FIT
 
 bp = Blueprint("body", __name__)
@@ -18,7 +19,7 @@ PAIRS = ("shoulder", "hip", "ankle")
 
 def get_body():
     return get_db().execute(
-        "SELECT * FROM body_photo WHERE profile_id = ?", (PROFILE_ID,)
+        "SELECT * FROM body_photo WHERE profile_id = ?", (pid(),)
     ).fetchone()
 
 
@@ -97,7 +98,7 @@ def upload():
     db = get_db()
     db.execute(
         "INSERT INTO body_photo (profile_id, image_id, width, height) VALUES (?, ?, ?, ?)",
-        (PROFILE_ID, image_id, width, height),
+        (pid(), image_id, width, height),
     )
     db.commit()
     flash("Photo saved. The background is being removed. Next, mark your body points.")
@@ -191,7 +192,7 @@ def dress():
         return redirect(url_for("body.points"))
 
     items = get_db().execute(
-        "SELECT * FROM item WHERE profile_id = ? ORDER BY id DESC", (PROFILE_ID,)
+        "SELECT * FROM item WHERE profile_id = ? ORDER BY id DESC", (pid(),)
     ).fetchall()
     board = {
         "body": {

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Calendar · Closet{% endblock %}
+{% block content %}
+<div class="cal-head">
+  <a class="btn btn-secondary" href="{{ url_for('planner.month', m=prev_m) }}" aria-label="Previous month">‹</a>
+  <h2>{{ first.strftime('%B %Y') }}</h2>
+  <a class="btn btn-secondary" href="{{ url_for('planner.month', m=next_m) }}" aria-label="Next month">›</a>
+</div>
+<div class="cal" role="grid">
+  {% for name in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}<div class="cal-dow">{{ name }}</div>{% endfor %}
+  {% for week in weeks %}{% for d in week %}
+  {% set key = d.isoformat() %}
+  <a class="cal-day {{ 'other' if d.month != first.month }} {{ 'today' if d == today }}" href="{{ url_for('planner.day', day=key) }}">
+    <span class="cal-num">{{ d.day }}</span>
+    {% if previews.get(key) %}<img src="{{ previews[key] }}" alt="Planned outfit">{% endif %}
+    <span class="cal-marks">{% if key in plans %}<i class="mark plan" title="Planned">P</i>{% endif %}{% if key in worn %}<i class="mark worn" title="Worn">✓</i>{% endif %}</span>
+  </a>
+  {% endfor %}{% endfor %}
+</div>
+<p class="muted cal-legend"><i class="mark plan">P</i> planned · <i class="mark worn">✓</i> worn</p>
+{% endblock %}

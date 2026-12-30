@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import look, thumbs %}
 {% block title %}Outfits · Closet{% endblock %}
 {% block content %}
 <form class="card" method="post" action="{{ url_for('outfits.suggest') }}">
@@ -20,6 +21,7 @@
   <a class="btn btn-secondary" href="{{ url_for('outfits.saved') }}">Saved outfits</a>
 </form>
 
+{% if plan_day %}<p class="flash">Planning for {{ plan_day.strftime('%A, %B %-d') }}: tap “Plan for {{ plan_day.strftime('%a %b %-d') }}” on the outfit you want.</p>{% endif %}
 {% if draft %}
   {% for note in draft.notes %}<p class="flash note">{{ note }}</p>{% endfor %}
   {% if dropped %}<p class="flash note">{{ dropped }} outfit{{ 's were' if dropped != 1 else ' was' }} removed because a piece in it was deleted. Tap New ideas to fill the gap.</p>{% endif %}
@@ -34,10 +36,7 @@
   <div class="outfits">
     {% for c in cards %}
     <article class="card outfit" id="outfit-{{ c.n }}">
-      <div class="looks">
-        <figure><img src="{{ c.img }}" alt="Outfit {{ loop.index }}"><figcaption>{% if c.img_off %}With outer layer{% else %}The look{% endif %}</figcaption></figure>
-        {% if c.img_off %}<figure><img src="{{ c.img_off }}" alt="Outfit {{ loop.index }} without the outer layer"><figcaption>Outer layer off</figcaption></figure>{% endif %}
-      </div>
+      {{ look(c.img, c.img_off) }}
       <p class="reason">{{ c.reason }}</p>
       <ul class="slots">
         {% for slot in R.SLOTS %}
@@ -76,7 +75,14 @@
           <button class="btn btn-primary" {{ 'disabled' if c.entry.worn }}>{{ 'Worn today' if c.entry.worn else 'Wore it today' }}</button>
         </form>
         <a class="btn btn-secondary" href="{{ url_for('body.dress', ids=c.ids) }}">Try on</a>
+        {% if plan_day %}
+        <form method="post" action="{{ url_for('outfits.plan_it', n=c.n) }}" class="span2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-primary">Plan for {{ plan_day.strftime('%a %b %-d') }}</button>
+        </form>
+        {% endif %}
       </div>
+      {{ thumbs(c.ids, c.rating, url_for('outfits.index') ~ '#outfit-' ~ c.n) }}
     </article>
     {% endfor %}
   </div>

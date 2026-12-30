@@ -27,6 +27,10 @@
         {% endif %}
       {% else %}Couldn't detect the color or type; please pick them.{% endif %}
     </p>
+    <form method="post" action="{{ url_for('items.toggle_laundry', item_id=item.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn {{ 'btn-primary' if item.laundry == 'dirty' else 'btn-secondary' }}">{{ 'Washed: back in the closet' if item.laundry == 'dirty' else 'Put in the laundry' }}</button>
+    </form>
     {% if item.bg_status in ('done', 'failed') %}
     <form method="post" action="{{ url_for('items.retry', item_id=item.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
